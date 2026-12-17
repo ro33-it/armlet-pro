@@ -1,4 +1,4 @@
--- Armlet Pro v1.0.0 for Umbrella API v2.0
+-- Armlet Pro v1.0.2 for Umbrella API v2.0
 -- Menu path: Miscellaneous -> In Game -> Armlet Pro
 -- Frame-0 Pipelined Armlet Abuse, Dynamic Auto-Threshold, Projectile/Melee/Spell/DoT Tick-Sync,
 -- Anti-Ice-Blast & Anti-Axe Protection, Smart Combat Auto-ON/OFF, Draggable Status HUD & Live GitHub Updater
@@ -268,25 +268,18 @@ end)()
 
 local loc = qLocalization.new({
 	en = {
-		arp_tab_main = "Main",
-		arp_tab_visuals = "Visuals",
-		arp_tab_extra = "Extra",
-
 		arp_grp_core = "Armlet Abuse",
 		arp_grp_thresh = "HP Threshold & Prediction",
 		arp_grp_combat = "Combat & Smart Toggle",
 		arp_grp_safety = "Special Protections",
 		arp_grp_hud = "Status HUD",
-		arp_grp_updates = "Updates",
+		arp_grp_updates = "Auto Update",
 		arp_grp_debug = "Debug",
 
 		arp_enable = "Enable Armlet Pro",
 		arp_enable_tip = "Master switch for the standalone Armlet Pro abuser (disable built-in Armlet Abuse to avoid conflicts!).",
 		arp_pipeline = "1-Tick Pipelined Toggle (33ms)",
 		arp_pipeline_tip = "Sends OFF and ON 1 server tick (33ms) apart instead of waiting a full ping round-trip. Huge survival boost at 40-120ms ping!",
-		arp_manual_key = "Safe Toggle Hotkey",
-		arp_manual_key_tip = "One-tap smart Armlet toggle synced cleanly to DoT ticks & incoming projectiles.",
-		arp_bind_manual = "Armlet Pro: Safe Toggle",
 		arp_dot_sync = "DoT Tick-Sync (Veno / Radiance / Rot)",
 		arp_dot_sync_tip = "Tracks exact DoT damage intervals and toggles right AFTER a DoT tick lands so you get maximum safe time before the next tick.",
 		arp_proj_sync = "Smart Projectile & Tower Timing",
@@ -340,14 +333,44 @@ local loc = qLocalization.new({
 		arp_hud_world = "Show HP Threshold Indicator on Hero",
 		arp_hud_world_tip = "Draws a subtle crisp status tag under your hero when Armlet is toggled or in danger.",
 
-		arp_upd_mode = "Update Mode",
-		arp_upd_mode_tip = "Ask: shows update card with changelog. Auto: installs silently in main menu. Off: manual check only.",
-		arp_upd_mode_ask = "Ask",
-		arp_upd_mode_auto = "Auto",
-		arp_upd_mode_off = "Off",
-		arp_upd_check = "Check for Updates",
+		arp_upd_mode = "Mode",
+		arp_upd_mode_tip = "Ask: shows a compact card with changelog and choice. Auto: installs silently in main menu. Off: manual check only.",
+		arp_upd_m_ask = "Ask me",
+		arp_upd_m_auto = "Auto",
+		arp_upd_m_off = "Off",
+		arp_upd_status_lbl = "v1.0.2",
+		arp_upd_check = "Check / Update",
+		arp_upd_check_tip = "Check GitHub for a newer version and open the update card if available.",
 		arp_upd_changelog = "What's New",
-		arp_upd_status_lbl = "v1.0.0",
+		arp_upd_changelog_tip = "Open a compact summary of changes for the current or available version.",
+		arp_upd_reload = "Reload Scripts",
+		arp_upd_reload_tip = "Reload Umbrella scripts now to apply the downloaded update.",
+		arp_upd_st_idle = "%s (latest)",
+		arp_upd_st_checking = "%s (checking...)",
+		arp_upd_st_downloading = "Downloading %s...",
+		arp_upd_st_avail = "Available: %s",
+		arp_upd_st_ready = "Installed %s (reload)",
+		arp_upd_st_err = "%s (no response)",
+		arp_upd_st_nowrite = "%s (write error)",
+		arp_upd_st_off = "%s (auto off)",
+		arp_upd_st_dup = "%s (duplicates: %d)",
+		arp_upd_card_title = "Armlet Pro",
+		arp_upd_card_sub_avail = "Update available",
+		arp_upd_card_sub_done = "Updated",
+		arp_upd_card_sub_cur = "What's new",
+		arp_upd_card_dl = "Downloading update...",
+		arp_upd_card_ready = "Update installed. Reload scripts to apply.",
+		arp_upd_card_fallback = "Stability fixes and small improvements.",
+		arp_upd_btn_update = "Update",
+		arp_upd_btn_later = "Later",
+		arp_upd_btn_skip = "Skip",
+		arp_upd_btn_reload = "Reload now",
+		arp_upd_btn_ok = "Got it",
+		arp_upd_toast_ready = "[Armlet Pro] Updated to %s! Reloading...",
+		arp_upd_toast_avail = "[Armlet Pro] New version %s is available",
+		arp_upd_toast_latest = "[Armlet Pro] Already on the latest version (%s)",
+		arp_upd_toast_dedup = "[Armlet Pro] Removed %d duplicate copy(ies), kept armlet_pro.lua.",
+		arp_upd_toast_dedup_lock = "[Armlet Pro] Found %d duplicate script file(s) in scripts/ that could not be removed automatically. Delete extra armlet_pro*.lua files manually.",
 		arp_debug = "Debug Log",
 		arp_debug_tip = "Print toggle triggers, DoT syncs, and projectile timings to Umbrella console.",
 
@@ -361,36 +384,20 @@ local loc = qLocalization.new({
 		arp_ui_proj = "PROJ",
 		arp_ui_builtin_warn = "Disable built-in Armlet Abuse!",
 		arp_ui_toggled = "ARMLET TOGGLED",
-		arp_ui_upd_title = "Armlet Pro Update",
-		arp_ui_upd_avail = "Available:",
-		arp_ui_upd_btn_install = "Install",
-		arp_ui_upd_btn_later = "Later",
-		arp_ui_upd_btn_close = "Close",
-		arp_ui_upd_checking = "Checking...",
-		arp_ui_upd_latest = "Up to date",
-		arp_ui_upd_installed = "Updated! Reload scripts.",
-		arp_ui_upd_err = "Update failed",
 	},
 	ru = {
-		arp_tab_main = "Основное",
-		arp_tab_visuals = "Визуалы",
-		arp_tab_extra = "Дополнительно",
-
 		arp_grp_core = "Абуз Армлета",
 		arp_grp_thresh = "Порог HP и расчёт урона",
 		arp_grp_combat = "Бой и умное включение",
 		arp_grp_safety = "Особая защита",
 		arp_grp_hud = "HUD-плашка статуса",
-		arp_grp_updates = "Обновления",
+		arp_grp_updates = "Автообновление",
 		arp_grp_debug = "Отладка",
 
 		arp_enable = "Включить Armlet Pro",
 		arp_enable_tip = "Главный переключатель автономного абузера Армлета (выключите встроенный Armlet Abuse в Umbrella во избежание конфликтов!).",
 		arp_pipeline = "Пайплайн 1-тик (33мс)",
 		arp_pipeline_tip = "Отправляет ВЫКЛ и ВКЛ через 1 серверный тик (33мс), не дожидаясь полного пинга туда-обратно. Огромный буст выживаемости при пинге 40–120мс!",
-		arp_manual_key = "Клавиша безопасного переключения",
-		arp_manual_key_tip = "Одно нажатие — идеальное переключение Армлета с синхронизацией под тики DoT и летящие снаряды.",
-		arp_bind_manual = "Armlet Pro: Безопасный абуз",
 		arp_dot_sync = "Синхронизация с DoT (Veno / Radiance / Rot)",
 		arp_dot_sync_tip = "Замеряет точный интервал тиков периодического урона и переключает Армлет СРАЗУ ПОСЛЕ тика, давая максимум времени до следующего.",
 		arp_proj_sync = "Умный тайминг снарядов и вышек",
@@ -444,14 +451,44 @@ local loc = qLocalization.new({
 		arp_hud_world = "Индикатор под героем",
 		arp_hud_world_tip = "Показывает аккуратный индикатор переключения/опасности под героем.",
 
-		arp_upd_mode = "Режим обновлений",
-		arp_upd_mode_tip = "Спрашивать: карточка обновления со списком изменений. Авто: тихая установка в главном меню. Выкл: только вручную.",
-		arp_upd_mode_ask = "Спрашивать",
-		arp_upd_mode_auto = "Авто",
-		arp_upd_mode_off = "Выкл",
-		arp_upd_check = "Проверить обновления",
+		arp_upd_mode = "Режим",
+		arp_upd_mode_tip = "Спрашивать: показывает компактную карточку с изменениями и выбором. Авто: ставит сам в главном меню. Выкл: только вручную.",
+		arp_upd_m_ask = "Спрашивать",
+		arp_upd_m_auto = "Авто",
+		arp_upd_m_off = "Выкл",
+		arp_upd_status_lbl = "v1.0.2",
+		arp_upd_check = "Проверить / Обновить",
+		arp_upd_check_tip = "Проверить новую версию на GitHub и открыть карточку обновления.",
 		arp_upd_changelog = "Что нового",
-		arp_upd_status_lbl = "v1.0.0",
+		arp_upd_changelog_tip = "Открыть краткий список изменений текущей или новой версии.",
+		arp_upd_reload = "Перезагрузить скрипты",
+		arp_upd_reload_tip = "Сразу перезагрузить скрипты Umbrella для применения обновления.",
+		arp_upd_st_idle = "%s (последняя)",
+		arp_upd_st_checking = "%s (проверка...)",
+		arp_upd_st_downloading = "Скачивание %s...",
+		arp_upd_st_avail = "Доступна %s",
+		arp_upd_st_ready = "Готова %s (релоад)",
+		arp_upd_st_err = "%s (нет ответа)",
+		arp_upd_st_nowrite = "%s (ошибка записи)",
+		arp_upd_st_off = "%s (авто выкл)",
+		arp_upd_st_dup = "%s (дубликаты: %d)",
+		arp_upd_card_title = "Armlet Pro",
+		arp_upd_card_sub_avail = "Доступно обновление",
+		arp_upd_card_sub_done = "Установлено",
+		arp_upd_card_sub_cur = "Что нового",
+		arp_upd_card_dl = "Скачиваем обновление...",
+		arp_upd_card_ready = "Обновление готово. Перезагрузите скрипты.",
+		arp_upd_card_fallback = "Улучшения стабильности и мелкие исправления.",
+		arp_upd_btn_update = "Обновить",
+		arp_upd_btn_later = "Позже",
+		arp_upd_btn_skip = "Пропустить",
+		arp_upd_btn_reload = "Перезагрузить",
+		arp_upd_btn_ok = "Понятно",
+		arp_upd_toast_ready = "[Armlet Pro] Обновлён до %s! Перезагрузка...",
+		arp_upd_toast_avail = "[Armlet Pro] Доступна новая версия %s",
+		arp_upd_toast_latest = "[Armlet Pro] У вас уже последняя версия (%s)",
+		arp_upd_toast_dedup = "[Armlet Pro] Удалены дубликаты скрипта (%d шт.), оставлен armlet_pro.lua.",
+		arp_upd_toast_dedup_lock = "[Armlet Pro] Найдены дубликаты скрипта (%d шт.) в папке scripts/, не удалось удалить автоматически. Удалите лишние armlet_pro*.lua вручную.",
 		arp_debug = "Лог отладки",
 		arp_debug_tip = "Выводить триггеры абуза, синхронизацию DoT и расчёт снарядов в консоль Umbrella.",
 
@@ -465,15 +502,6 @@ local loc = qLocalization.new({
 		arp_ui_proj = "СНАРЯД",
 		arp_ui_builtin_warn = "Выключите встроенный Armlet Abuse!",
 		arp_ui_toggled = "АРМЛЕТ ПЕРЕКЛЮЧЁН",
-		arp_ui_upd_title = "Обновление Armlet Pro",
-		arp_ui_upd_avail = "Доступна:",
-		arp_ui_upd_btn_install = "Установить",
-		arp_ui_upd_btn_later = "Позже",
-		arp_ui_upd_btn_close = "Закрыть",
-		arp_ui_upd_checking = "Проверка...",
-		arp_ui_upd_latest = "Актуальная версия",
-		arp_ui_upd_installed = "Обновлено! Перезагрузите скрипты.",
-		arp_ui_upd_err = "Ошибка обновления",
 	},
 })
 
@@ -486,7 +514,7 @@ local L = loc.Get
 local K = {
 	ORDER_ID = "armlet_pro_toggle",
 	DB_KEY = "armlet_pro",
-	VERSION = "v1.0.0",
+	VERSION = "v1.0.2",
 	UPD_HEAD_API = "https://api.github.com/repos/ro33-it/armlet-pro/git/ref/heads/main",
 	UPD_MIRRORS = {
 		{ name = "GitHub Raw", base = "https://raw.githubusercontent.com/ro33-it/armlet-pro/", bust = true },
@@ -495,17 +523,48 @@ local K = {
 		{ name = "jsDelivr CDN", base = "https://cdn.jsdelivr.net/gh/ro33-it/armlet-pro@", bust = false },
 	},
 	UPD_FILE = "armlet_pro.lua",
+	DUP_GUARD_MIN_VER = { 1, 0, 0 },
 	UPD_MIN_BYTES = 10000,
 	UPD_CHECK_SEC = 300,
 	CHANGELOG = {
 		ru = {
-			"Релиз Armlet Pro v1.0.0: пайплайн-переключение за 1 тик (33мс независимо от пинга), динамический авто-порог HP с расчётом реального урона через броню/резист, синхронизация с тиками DoT (Venomancer, Radiance, Rot, Viper и др.), умный тайминг вышек и снарядов (переключение сразу ПОСЛЕ несмертельного хита или ДО смертельного), защита от AA Ice Blast и Axe Culling Blade, режим Huskar, авто-ВКЛ в бою / авто-ВЫКЛ вне боя и перетаскиваемая HUD-плашка!",
+			"Полностью автоматический абуз как в стандартном Armlet Abuse (убрана ручная клавиша, абуз работает всегда сам без лишних кнопок!)",
+			"Исправлен дедлок мили-замахов и DoT/снарядов в H.is_safe_toggle_window — скрипт больше не залипает и стабильно переключит при HP <= порога (против героев, крипов, нейтралов, вышек, Рошана и самодрейна)",
+			"Точный 1-тик пайплайн (K.TICK_SEC = 0.030 -> ровно 33.3мс вместо 2 тиков), активная защита от смертельных мили-ударов и авто-ВЫКЛ по умолчанию выключен",
 		},
 		en = {
-			"Armlet Pro v1.0.0 release: 1-tick pipelined toggling (33ms gap regardless of ping), dynamic auto HP threshold with real armor/magic-resist damage calculation, DoT tick-sync (Venomancer, Radiance, Rot, Viper, etc.), smart tower & projectile timing (toggles right AFTER survivable hits or BEFORE lethal ones), Anti-AA Ice Blast & Anti-Axe Culling Blade protection, Huskar mode, combat Auto-ON / safe Auto-OFF, and draggable status HUD pill!",
+			"Always-on automatic Armlet Abuse just like built-in Armlet Abuse (removed manual hotkey; always abuses automatically!)",
+			"Fixed melee swing deadlock & strict DoT/projectile stalls in H.is_safe_toggle_window — reliably toggles whenever HP <= threshold (vs heroes, creeps, neutrals, towers, Roshan & self-drain)",
+			"Exact 1-tick pipeline timing (K.TICK_SEC = 0.030 -> 33.3ms instead of 2 ticks), active lethal-melee toggle guard & Auto-OFF defaulted to false",
 		},
 	},
 	CHANGELOG_HISTORY = {
+		{
+			ver = "v1.0.2",
+			ru = {
+				"Полностью автоматический абуз как в стандартном Armlet Abuse (убрана ручная клавиша)",
+				"Исправлен дедлок мили-ударов и условия in_danger (работает с крипами/нейтралами/самодрейном при HP <= порога)",
+				"Исправлен 1-тик пайплайн (0.030s -> 33.3мс), защита от смертельных мили-ударов и авто-ВЫКЛ выключен по умолчанию",
+			},
+			en = {
+				"Always-on automatic Armlet Abuse like standard Armlet Abuse (removed manual hotkey)",
+				"Fixed melee swing deadlock & in_danger check (now works on creeps, neutrals & self-drain at HP <= threshold)",
+				"Fixed 1-tick pipeline timing (0.030s -> 33.3ms), lethal melee protection & Auto-OFF defaulted to false",
+			},
+		},
+		{
+			ver = "v1.0.1",
+			ru = {
+				"Исправлен заголовок и иконка Armlet Pro в меню Umbrella (:Image вместо :Icon)",
+				"Исправлены названия вкладок меню на встроенные локализованные вкладки Umbrella",
+				"Полностью портирована система автообновления из Puck Pro / Invoker Pro с карточкой изменений, историей версий и авто-релоадом",
+			},
+			en = {
+				"Fixed Armlet Pro menu title & icon rendering (:Image instead of :Icon)",
+				"Fixed menu tab names to Umbrella built-in localized tabs",
+				"Ported full Puck Pro / Invoker Pro GitHub auto-updater with scrollable changelog card, version history & auto-reload",
+			},
+		},
 		{
 			ver = "v1.0.0",
 			ru = {
@@ -520,7 +579,7 @@ local K = {
 	ITEM_NAME = "item_armlet",
 	MOD_ARMLET = "modifier_item_armlet_unholy_strength",
 	ICON_ARMLET = "panorama/images/items/armlet_png.vtex_c",
-	TICK_SEC = 0.034, -- 1 Dota 2 server tick (30Hz = 33.33ms)
+	TICK_SEC = 0.030, -- 1 Dota 2 server tick (30Hz = 33.33ms)
 	RAMP_TIME = 0.60,
 
 	-- Modifiers that block HP restoration or cause shatter on Armlet OFF
@@ -657,26 +716,20 @@ local ui = {}
 
 do
 	local tab = UI.Create("Miscellaneous", "In Game", "Armlet Pro")
-	tab:Icon(K.ICON_ARMLET)
+	tab:Image(K.ICON_ARMLET)
 
-	local page_main = tab:Create("arp_tab_main")
-	local page_vis = tab:Create("arp_tab_visuals")
-	local page_extra = tab:Create("arp_tab_extra")
-
-	local g_core = page_main:Create("arp_grp_core")
-	local g_thr = page_main:Create("arp_grp_thresh")
-	local g_combat = page_main:Create("arp_grp_combat")
-	local g_safe = page_main:Create("arp_grp_safety")
+	-- 1. Main Settings
+	local p_main = tab:Create("Main Settings")
+	local g_core = p_main:Create("arp_grp_core", Enum.GroupSide.Left)
+	local g_thr = p_main:Create("arp_grp_thresh", Enum.GroupSide.Left)
+	local g_combat = p_main:Create("arp_grp_combat", Enum.GroupSide.Right)
+	local g_upd = p_main:Create("arp_grp_updates", Enum.GroupSide.Right)
 
 	ui.enable = g_core:Switch("arp_enable", true, K.ICON_ARMLET)
 	ui.enable:ToolTip("arp_enable_tip")
 
 	ui.pipeline = g_core:Switch("arp_pipeline", true, "\u{f0e7}")
 	ui.pipeline:ToolTip("arp_pipeline_tip")
-
-	ui.manual_key = g_core:Bind("arp_manual_key", Enum.ButtonCode.KEY_NONE, K.ICON_ARMLET)
-	ui.manual_key:ToolTip("arp_manual_key_tip")
-	ui.manual_key:Properties(L("arp_bind_manual"))
 
 	ui.dot_sync = g_core:Switch("arp_dot_sync", true, "\u{f714}")
 	ui.dot_sync:ToolTip("arp_dot_sync_tip")
@@ -716,7 +769,7 @@ do
 	ui.auto_on_obj = g_combat:Switch("arp_auto_on_obj", true, "\u{f6d5}")
 	ui.auto_on_obj:ToolTip("arp_auto_on_obj_tip")
 
-	ui.auto_off_safe = g_combat:Switch("arp_auto_off_safe", true, "\u{f011}")
+	ui.auto_off_safe = g_combat:Switch("arp_auto_off_safe", false, "\u{f011}")
 	ui.auto_off_safe:ToolTip("arp_auto_off_safe_tip")
 
 	ui.auto_off_delay = g_combat:Slider("arp_auto_off_delay", 1, 8, 3, "%d s")
@@ -727,23 +780,24 @@ do
 	ui.auto_off_hp:Icon("\u{f004}")
 	ui.auto_off_hp:ToolTip("arp_auto_off_hp_tip")
 
-	ui.anti_aa = g_safe:Switch("arp_anti_aa", true, "panorama/images/spellicons/ancient_apparition_ice_blast_png.vtex_c")
-	ui.anti_aa:ToolTip("arp_anti_aa_tip")
+	ui.upd_mode = g_upd:Combo("arp_upd_mode", { "arp_upd_m_ask", "arp_upd_m_auto", "arp_upd_m_off" }, 0)
+	ui.upd_mode:Icon("\u{f021}")
+	ui.upd_mode:ToolTip("arp_upd_mode_tip")
+	ui.upd_status = g_upd:Label("arp_upd_status_lbl", "\u{f05a}")
+	ui.upd_check = g_upd:Button("arp_upd_check", function() end)
+	ui.upd_check:Icon("\u{f019}")
+	ui.upd_check:ToolTip("arp_upd_check_tip")
+	ui.upd_changelog = g_upd:Button("arp_upd_changelog", function() end)
+	ui.upd_changelog:Icon("\u{f15c}")
+	ui.upd_changelog:ToolTip("arp_upd_changelog_tip")
+	ui.upd_reload = g_upd:Button("arp_upd_reload", function() end)
+	ui.upd_reload:Icon("\u{f2f1}")
+	ui.upd_reload:ToolTip("arp_upd_reload_tip")
+	ui.upd_reload:Visible(false)
 
-	ui.anti_axe = g_safe:Switch("arp_anti_axe", true, "panorama/images/spellicons/axe_culling_blade_png.vtex_c")
-	ui.anti_axe:ToolTip("arp_anti_axe_tip")
-
-	ui.huskar_mode = g_safe:Switch("arp_huskar_mode", true, "panorama/images/heroes/icons/npc_dota_hero_huskar_png.vtex_c")
-	ui.huskar_mode:ToolTip("arp_huskar_mode_tip")
-
-	ui.allow_channel = g_safe:Switch("arp_allow_channel", true, "panorama/images/items/tpscroll_png.vtex_c")
-	ui.allow_channel:ToolTip("arp_allow_channel_tip")
-
-	ui.warn_builtin = g_safe:Switch("arp_disable_builtin", true, "\u{f071}")
-	ui.warn_builtin:ToolTip("arp_disable_builtin_tip")
-
-	-- Visuals tab
-	local g_hud = page_vis:Create("arp_grp_hud")
+	-- 2. Panel Settings
+	local p_panels = tab:Create("Panel Settings")
+	local g_hud = p_panels:Create("arp_grp_hud", Enum.GroupSide.Left)
 	ui.hud_enable = g_hud:Switch("arp_hud_enable", true, "\u{f06e}")
 	ui.hud_enable:ToolTip("arp_hud_enable_tip")
 
@@ -760,19 +814,25 @@ do
 	ui.hud_world = g_hud:Switch("arp_hud_world", true, "\u{f140}")
 	ui.hud_world:ToolTip("arp_hud_world_tip")
 
-	-- Extra tab
-	local g_upd = page_extra:Create("arp_grp_updates")
-	ui.upd_mode = g_upd:Combo("arp_upd_mode", { "arp_upd_mode_ask", "arp_upd_mode_auto", "arp_upd_mode_off" }, 0)
-	ui.upd_mode:Icon("\u{f019}")
-	ui.upd_mode:ToolTip("arp_upd_mode_tip")
+	-- 3. Additional Settings
+	local p_extra = tab:Create("Additional Settings")
+	local g_safe = p_extra:Create("arp_grp_safety", Enum.GroupSide.Left)
+	ui.anti_aa = g_safe:Switch("arp_anti_aa", true, "panorama/images/spellicons/ancient_apparition_ice_blast_png.vtex_c")
+	ui.anti_aa:ToolTip("arp_anti_aa_tip")
 
-	ui.upd_status = g_upd:Label("arp_upd_status_lbl", "\u{f05a}")
-	ui.upd_check = g_upd:Button("arp_upd_check", function() end)
-	ui.upd_check:Icon("\u{f021}")
-	ui.upd_changelog = g_upd:Button("arp_upd_changelog", function() end)
-	ui.upd_changelog:Icon("\u{f15c}")
+	ui.anti_axe = g_safe:Switch("arp_anti_axe", true, "panorama/images/spellicons/axe_culling_blade_png.vtex_c")
+	ui.anti_axe:ToolTip("arp_anti_axe_tip")
 
-	local g_dbg = page_extra:Create("arp_grp_debug")
+	ui.huskar_mode = g_safe:Switch("arp_huskar_mode", true, "panorama/images/heroes/icons/npc_dota_hero_huskar_png.vtex_c")
+	ui.huskar_mode:ToolTip("arp_huskar_mode_tip")
+
+	ui.allow_channel = g_safe:Switch("arp_allow_channel", true, "panorama/images/items/tpscroll_png.vtex_c")
+	ui.allow_channel:ToolTip("arp_allow_channel_tip")
+
+	ui.warn_builtin = g_safe:Switch("arp_disable_builtin", true, "\u{f071}")
+	ui.warn_builtin:ToolTip("arp_disable_builtin_tip")
+
+	local g_dbg = p_extra:Create("arp_grp_debug", Enum.GroupSide.Right)
 	ui.debug = g_dbg:Switch("arp_debug", false, "\u{f188}")
 	ui.debug:ToolTip("arp_debug_tip")
 
@@ -782,7 +842,6 @@ do
 		local auto_off = on and ui.auto_off_safe:Get()
 		local hud_on = on and ui.hud_enable:Get()
 		ui.pipeline:Disabled(not on)
-		ui.manual_key:Disabled(not on)
 		ui.dot_sync:Disabled(not on)
 		ui.proj_sync:Disabled(not on)
 		ui.melee_sync:Disabled(not on)
@@ -836,8 +895,6 @@ local state = {
 	ramp_until = 0,
 	last_toggle_flash_at = 0,
 	last_toggle_reason = "",
-	manual_key_was_down = false,
-	manual_pending_until = 0,
 
 	-- Combat / Auto-OFF tracking
 	last_combat_at = 0,
@@ -876,17 +933,43 @@ local state = {
 	hud_drag_ox = 0,
 	hud_drag_oy = 0,
 
-	-- Updater state
+	-- Updater state (identical to Puck Pro / Invoker Pro)
 	upd = {
-		status = "idle",
-		remote_ver = nil,
-		remote_sha = nil,
-		remote_changelog = nil,
-		card_open = false,
-		changelog_open = false,
-		last_check_at = 0,
-		busy = false,
+		st = "idle",
+		latest = nil,
+		head_sha = nil,
+		remote_notes = nil,
+		remote_history = nil,
 		err = nil,
+		req_id = 0,
+		http_seq = 0,
+		first = true,
+		start_clock = os.clock(),
+		next_tick = 0,
+		last_tick = 0,
+		busy_since = 0,
+		checked_latest = false,
+		pending_reload = false,
+		force_reload = false,
+		reload_at = nil,
+		dup_reload_at = nil,
+		dup_warn = nil,
+		post_checked = false,
+		auto_shown = nil,
+		notified = nil,
+		last_lang = nil,
+		last_mode = nil,
+		card_open = false,
+		card_mode = "whatsnew",
+		card_opened_at = 0,
+		card_rect = nil,
+		btns = {},
+		mouse_down = false,
+		scroll = 0,
+		max_scroll = 0,
+		sb_rect = nil,
+		sb_drag = nil,
+		layout_cache = nil,
 	},
 }
 
@@ -896,10 +979,15 @@ local R = {
 	f_bold = nil,
 	f_reg = nil,
 	f_small = nil,
+	font_n = nil,
+	font_b = nil,
+	font_panel = nil,
+	font_icon = nil,
+	theme = nil,
+	theme_at = 0,
 	armlet_img = nil,
 	text_sz = {},
 	text_sz_n = 0,
-	upd_btns = {},
 }
 
 -- ============================================================================
@@ -1151,21 +1239,6 @@ function H.scan_threats(me, now, force_scan)
 						local is_rosh = NPC.IsRoshan and NPC.IsRoshan(u)
 						local atk_r = (NPC.GetAttackRange(u) or 150) + (NPC.GetAttackRangeBonus(u) or 0) + 90
 
-						if is_hero or is_tower or is_rosh then
-							enemy_near = true
-						end
-
-						-- Axe Culling Blade check!
-						if ui.anti_axe:Get() and is_hero and not is_illu and NPC.GetUnitName(u) == "npc_dota_hero_axe" and d <= 650 then
-							local cb = NPC.GetAbility(u, "axe_culling_blade")
-							if cb and Ability.GetLevel(cb) > 0 and Ability.GetCooldown(cb) <= 1.0 then
-								local lvl = H.clamp(Ability.GetLevel(cb), 1, 3)
-								local dunk = Ability.GetLevelSpecialValueFor(cb, "damage") or K.AXE_DUNK_THR[lvl] or 350
-								if dunk <= 0 then dunk = K.AXE_DUNK_THR[lvl] or 350 end
-								axe_floor = math.max(axe_floor, dunk + 65)
-							end
-						end
-
 						-- Physical hit damage (mitigated)
 						local raw_atk = (NPC.GetTrueMaximumDamage and NPC.GetTrueMaximumDamage(u)) or 65
 						if is_illu then raw_atk = raw_atk * 0.38 end
@@ -1173,12 +1246,14 @@ function H.scan_threats(me, now, force_scan)
 
 						local can_hit_soon = (d <= atk_r + 120)
 						local attacking_me = NPC.IsAttacking(u) and d <= (atk_r + 60) and H.is_facing_pos(u, mp, 0.55)
+						if is_hero or is_tower or is_rosh or attacking_me or d <= 450 then
+							enemy_near = true
+						end
 						if attacking_me then
 							state.last_combat_at = now
-							-- Melee instant swing detection
+							-- Active melee attack damage tracking (no static ETA deadlock!)
 							if not NPC.IsRanged(u) and ui.melee_sync:Get() then
 								melee_incoming_dmg = melee_incoming_dmg + phys_hit
-								if 0.12 < melee_min_eta then melee_min_eta = 0.12 end
 							end
 						end
 
@@ -1546,41 +1621,27 @@ function H.tick_toggle_fsm(me, armlet, is_on, now)
 end
 
 -- Check if this exact moment is safe to execute OFF->ON without dying in the 33ms gap
-function H.is_safe_toggle_window(me, hp, is_on, now, proj_eta, proj_dmg, melee_dmg, melee_eta)
+function H.is_safe_toggle_window(me, hp, is_on, now, proj_eta, proj_dmg)
 	-- Turning ON from OFF is ALWAYS safe!
 	if not is_on then return true end
 
 	local ping = H.ping()
 	local gap = ui.pipeline:Get() and (K.TICK_SEC + 0.025) or (ping * 1.6 + 0.04)
 
-	-- 1. Projectile timing check: NEVER toggle OFF right before a survivable hit lands!
-	if ui.proj_sync:Get() and proj_eta < (gap + 0.06) and proj_eta >= -0.02 and proj_dmg > 15 then
-		-- If we survive this hit, wait 1-2 ticks for it to land, THEN toggle right after!
-		if (hp - proj_dmg) > 25 then
-			return false
-		end
-		-- If incoming lethal hit is already closer than our pipeline gap, toggling at 1 HP won't save us either
-		if proj_eta < gap then
+	-- 1. Projectile timing check: only delay for a REAL flying survivable shot right about to land
+	if ui.proj_sync:Get() and proj_eta > 0.00 and proj_eta < (gap + 0.05) and proj_dmg > 15 then
+		if (hp - proj_dmg) > 45 then
 			return false
 		end
 	end
 
-	-- 2. Melee swing timing check: if a survivable melee hit lands within gap + 0.06s, wait for it then toggle!
-	if ui.melee_sync:Get() and melee_dmg > 20 and melee_eta < (gap + 0.06) and melee_eta >= -0.02 then
-		if (hp - melee_dmg) > 30 then
-			return false
-		end
-	end
-
-	-- 3. DoT tick-sync check: if a DoT is ticking on us, prefer toggling right AFTER a tick (0.00-0.14s after last tick),
-	-- UNLESS HP is critically low (<= 105 HP) where waiting for next tick could kill us!
-	if ui.dot_sync:Get() and state.dot_active and hp > 105 then
+	-- 2. DoT tick-sync check: only delay briefly if a slower DoT tick is imminent and HP > 140
+	if ui.dot_sync:Get() and state.dot_active and hp > 140 then
 		local iv = math.min(state.dot_fastest_iv, state.dot_measured_iv)
-		if iv >= 0.35 then
+		if iv >= 0.45 then
 			local since_tick = now - state.last_dot_tick_at
 			local until_next = iv - since_tick
-			-- If next DoT tick is imminent (within gap + 0.06s), wait for the tick to hit first!
-			if since_tick > 0.14 and until_next > -0.02 and until_next <= (gap + 0.06) then
+			if since_tick > 0.12 and until_next > 0.00 and until_next <= (gap + 0.04) then
 				return false
 			end
 		end
@@ -1607,25 +1668,10 @@ function H.run_armlet_logic(me, armlet, now)
 	-- 1. Track live DoTs, HP drops, projectiles, casts & threats
 	H.update_dots_and_hp(me, now)
 	local any_proj, proj_eta, proj_dmg, total_soon_dmg = H.update_projectiles_and_casts(me, now)
-	local enemy_near, melee_dmg, melee_eta = H.scan_threats(me, now, any_proj or hp <= (state.dyn_thr + 220))
+	local enemy_near, melee_dmg = H.scan_threats(me, now, any_proj or hp <= (state.dyn_thr + 220))
 	local thr = state.dyn_thr
 
-	-- 2. Manual Safe Toggle Hotkey (one-tap synced toggle!)
-	local mk_down = (not Input.IsInputCaptured()) and ui.manual_key:IsDown()
-	if mk_down and not state.manual_key_was_down then
-		state.manual_pending_until = now + 0.85
-	end
-	state.manual_key_was_down = mk_down
-	if state.manual_pending_until > now then
-		if H.is_safe_toggle_window(me, hp, is_on, now, proj_eta, proj_dmg, melee_dmg, melee_eta) then
-			if H.start_abuse_toggle(me, armlet, is_on, now, "MANUAL") then
-				state.manual_pending_until = 0
-				return
-			end
-		end
-	end
-
-	-- 3. Emergency / Lethal Incoming Projectile or Cast (BEFORE impact if lethal, or toggle ON if OFF!)
+	-- 2. Emergency / Lethal Incoming Projectile, Cast or Melee Attack
 	local lead = (ui.pipeline:Get() and 0.16 or (0.14 + ping)) + ping
 	if ui.proj_sync:Get() and any_proj and total_soon_dmg > 0 then
 		local post_hp = hp - total_soon_dmg
@@ -1634,23 +1680,31 @@ function H.run_armlet_logic(me, armlet, now)
 			if H.start_abuse_toggle(me, armlet, false, now, "PROJ_ON") then return end
 		end
 		-- Case B: Armlet is ON and incoming hit would KILL us (or drop below Axe dunk!) -> toggle early enough to gain HP!
-		local fatal_floor = math.max(35, state.axe_dunk_floor)
+		local fatal_floor = math.max(45, state.axe_dunk_floor)
 		if is_on and cd <= 0.01 and now >= state.ramp_until and post_hp <= fatal_floor then
 			if proj_eta >= (K.TICK_SEC + 0.04) and proj_eta <= (lead + 0.35) then
 				if H.start_abuse_toggle(me, armlet, true, now, "LETHAL_PROJ") then return end
 			end
 		end
 	end
+	if is_on and melee_dmg > 0 and cd <= 0.01 and now >= state.ramp_until then
+		local fatal_floor = math.max(45, state.axe_dunk_floor)
+		if (hp - melee_dmg) <= fatal_floor then
+			if H.is_safe_toggle_window(me, hp, true, now, proj_eta, proj_dmg) then
+				if H.start_abuse_toggle(me, armlet, true, now, "LETHAL_MELEE") then return end
+			end
+		end
+	end
 
-	-- 4. Core HP Threshold Abuse!
-	local in_danger = enemy_near or any_proj or state.dot_active or ((now - state.last_damage_at) <= 2.5)
-	if hp <= thr and (in_danger or (is_on and hp <= math.min(thr, 180))) then
+	-- 3. Always-On Automatic HP Threshold Abuse (just like standard Armlet Abuse!)
+	local in_danger = enemy_near or any_proj or state.dot_active or ((now - state.last_damage_at) <= 3.0)
+	if hp <= thr then
 		if not is_on then
 			if in_danger and H.start_abuse_toggle(me, armlet, false, now, "LOW_HP_ON") then
 				return
 			end
 		elseif cd <= 0.01 and now >= state.ramp_until then
-			if H.is_safe_toggle_window(me, hp, true, now, proj_eta, proj_dmg, melee_dmg, melee_eta) then
+			if H.is_safe_toggle_window(me, hp, true, now, proj_eta, proj_dmg) then
 				if H.start_abuse_toggle(me, armlet, true, now, "THR_" .. tostring(thr)) then
 					return
 				end
@@ -1718,180 +1772,1442 @@ function H.run_armlet_logic(me, armlet, now)
 end
 
 -- ============================================================================
--- Live GitHub Auto-Updater (ro33-it/armlet-pro)
+-- Fonts & Theme Helpers (matched to Puck Pro / Invoker Pro)
 -- ============================================================================
-function H.parse_ver(s)
-	if type(s) ~= "string" then return nil end
-	local a, b, c = s:match("v?(%d+)%.(%d+)%.(%d+)")
+function R.ensure_fonts()
+	if R.fonts_loaded then return end
+	R.font_n = Render.LoadFont("Inter", Enum.FontCreate.FONTFLAG_ANTIALIAS, Enum.FontWeight.NORMAL)
+	R.font_b = Render.LoadFont("Inter", Enum.FontCreate.FONTFLAG_ANTIALIAS, Enum.FontWeight.BOLD)
+	R.font_panel = Render.LoadFont("MuseoSansEx", Enum.FontCreate.FONTFLAG_ANTIALIAS, 500)
+	if not R.font_n or R.font_n == 0 then
+		R.font_n = R.font_b
+	end
+	if not R.font_panel or R.font_panel == 0 then
+		R.font_panel = R.font_b
+	end
+	R.font_icon = Render.LoadFont("FontAwesome", Enum.FontCreate.FONTFLAG_ANTIALIAS, Enum.FontWeight.NORMAL)
+	if not R.font_icon or R.font_icon == 0 then
+		R.font_icon = R.font_b
+	end
+	R.f_bold = Render.LoadFont("MuseoSansEx", Enum.FontCreate.FONTFLAG_ANTIALIAS, 700)
+	if not R.f_bold or R.f_bold == 0 then R.f_bold = R.font_b end
+	R.f_reg = Render.LoadFont("MuseoSansEx", Enum.FontCreate.FONTFLAG_ANTIALIAS, 500)
+	if not R.f_reg or R.f_reg == 0 then R.f_reg = R.font_n end
+	R.f_small = R.f_reg
+	if Render.LoadImage then
+		R.armlet_img = Render.LoadImage(K.ICON_ARMLET)
+	end
+	R.fonts_loaded = true
+end
+
+function R.get_theme()
+	local clk = os.clock()
+	if not R.theme or clk >= R.theme_at then
+		local s = (Menu and type(Menu.Style) == "function" and Menu.Style()) or {}
+		R.theme = {
+			bg = s.main_background or Color(15, 18, 26, 232),
+			card = s.group_background or Color(22, 26, 36, 218),
+			btn_bg = s.button_background or Color(34, 40, 56, 220),
+			outline = s.outline or Color(255, 255, 255, 36),
+			primary = s.primary or Color(255, 95, 85, 255),
+			text = s.active_widgets_text or Color(242, 246, 252, 255),
+			subtext = s.primary_widgets_text or Color(168, 178, 196, 230),
+			active = s.indication_active or Color(98, 228, 148, 240),
+		}
+		R.theme_at = clk + 0.25
+	end
+	return R.theme
+end
+
+-- ============================================================================
+-- GitHub Auto-Updater (ro33-it/armlet-pro) & In-Game Update Card
+-- ============================================================================
+function H.upd_parse_ver(s)
+	local t = tostring(s or ""):gsub("^%s+", ""):gsub("%s+$", "")
+	local a, b, c = t:match("^v?(%d+)%.(%d+)%.(%d+)$")
 	if not a then return nil end
 	return { tonumber(a), tonumber(b), tonumber(c) }
 end
 
-function H.ver_gt(a, b)
-	local va, vb = H.parse_ver(a), H.parse_ver(b)
-	if not va or not vb then return false end
+function H.upd_ver_cmp(va, vb)
+	if not va or not vb then return nil end
 	for i = 1, 3 do
-		if va[i] ~= vb[i] then return va[i] > vb[i] end
+		if va[i] < vb[i] then return -1 end
+		if va[i] > vb[i] then return 1 end
+	end
+	return 0
+end
+
+function H.upd_read_file(path)
+	if not path or not io or type(io.open) ~= "function" then return nil end
+	local f = io.open(path, "rb")
+	if not f then return nil end
+	local data = f:read("*a")
+	f:close()
+	return data
+end
+
+function H.upd_write_file(path, content)
+	if not path or type(content) ~= "string" or not io or type(io.open) ~= "function" then
+		return false
+	end
+	local orig = H.upd_read_file(path)
+	local bak = path .. ".backup"
+	local tmp = path .. ".tmp"
+	local bak_ok = false
+	if orig and #orig > 0 then
+		local fb = io.open(bak, "wb")
+		if fb then
+			local ok_bw = fb:write(orig)
+			local ok_bf = fb:flush()
+			local ok_bc = fb:close()
+			if ok_bw and ok_bf ~= false and ok_bc ~= false and H.upd_read_file(bak) == orig then
+				bak_ok = true
+			end
+		end
+	end
+	local has_rm = os and type(os.remove) == "function"
+	local has_rn = os and type(os.rename) == "function"
+	local ft = io.open(tmp, "wb")
+	if ft then
+		local ok_tw = ft:write(content)
+		local ok_tf = ft:flush()
+		local ok_tc = ft:close()
+		local verify = H.upd_read_file(tmp)
+		if ok_tw and ok_tf ~= false and ok_tc ~= false and verify == content then
+			if has_rm and has_rn then
+				local ok_ren = os.rename(tmp, path)
+				if not ok_ren then
+					os.remove(path)
+					ok_ren = os.rename(tmp, path)
+				end
+				if ok_ren and H.upd_read_file(path) == content then
+					return true
+				end
+			end
+		end
+		if has_rm then os.remove(tmp) end
+	end
+	local fw = io.open(path, "wb")
+	if fw then
+		local ok_fw = fw:write(content)
+		local ok_ff = fw:flush()
+		local ok_fc = fw:close()
+		if ok_fw and ok_ff ~= false and ok_fc ~= false and H.upd_read_file(path) == content then
+			return true
+		end
+	end
+	if orig and #orig > 0 and H.upd_read_file(path) ~= orig then
+		local restored = false
+		if bak_ok and has_rn then
+			restored = os.rename(bak, path) == true and H.upd_read_file(path) == orig
+		end
+		if not restored then
+			local fr = io.open(path, "wb")
+			if fr then
+				fr:write(orig)
+				fr:flush()
+				fr:close()
+			end
+		end
 	end
 	return false
 end
 
-function H.upd_url(mirror, ref, file)
-	local base = mirror.base .. ref .. "/" .. file
-	if mirror.bust then
-		return base .. "?t=" .. tostring(math.floor(os.time()))
+function H.upd_log(msg)
+	if Log and type(Log.Write) == "function" then
+		Log.Write("[Armlet Pro] " .. tostring(msg))
 	end
-	return base
 end
 
-function H.upd_http_get(url, cb)
-	if not HTTP or type(HTTP.Request) ~= "function" then
-		cb(false, "no HTTP API")
-		return
+function H.upd_validate_script(body, target_ver)
+	if type(body) ~= "string" or #body < K.UPD_MIN_BYTES then
+		H.upd_log("Update validate failed: size=" .. tostring(type(body) == "string" and #body or 0))
+		return false
 	end
-	local ok = pcall(HTTP.Request, "GET", url, { headers = { ["User-Agent"] = "ArmletPro-Updater" } }, function(resp)
-		if resp and resp.code == 200 and type(resp.response) == "string" and #resp.response > 0 then
-			cb(true, resp.response)
+	if body:sub(1, 3) == "\239\187\191" then body = body:sub(4) end
+	if body:find("^%s*<") then
+		H.upd_log("Update validate failed: HTML response")
+		return false
+	end
+	local rv = body:match('^%s*VERSION%s*=%s*"([^"]+)"') or body:match('\r?\n%s*VERSION%s*=%s*"([^"]+)"')
+	local rv_t = H.upd_parse_ver(rv)
+	local tv_t = H.upd_parse_ver(target_ver)
+	if not rv_t or not tv_t or H.upd_ver_cmp(rv_t, tv_t) < 0 then
+		H.upd_log("Update validate failed: expected >= " .. tostring(target_ver) .. ", got " .. tostring(rv))
+		return false
+	end
+	if not body:find("return%s+script%s*$") then
+		H.upd_log("Update validate failed: missing 'return script' at EOF")
+		return false
+	end
+	if type(load) == "function" then
+		local ok_p, chunk, lerr = pcall(load, body, "armlet_pro_upd", "t")
+		if not ok_p or not chunk then
+			H.upd_log("Update validate failed: Lua syntax error: " .. tostring(lerr or chunk))
+			return false
+		end
+	end
+	return true
+end
+
+function H.upd_kv_get(key, def)
+	if type(db) == "userdata" or type(db) == "table" then
+		local v = db[K.DB_KEY .. "_" .. key]
+		if v ~= nil and v ~= "" then return v end
+	end
+	if Config and type(Config.ReadString) == "function" then
+		local cv = Config.ReadString(K.DB_KEY, key, "")
+		if cv ~= nil and cv ~= "" then return cv end
+	end
+	return def
+end
+
+function H.upd_kv_set(key, val)
+	if type(db) == "userdata" or type(db) == "table" then
+		if val == nil or val == "" then
+			db[K.DB_KEY .. "_" .. key] = nil
 		else
-			cb(false, resp and tostring(resp.code) or "err")
+			db[K.DB_KEY .. "_" .. key] = val
 		end
-	end)
-	if not ok then cb(false, "pcall err") end
-end
-
-function H.upd_fetch_first(file, ref, cb)
-	local idx = 1
-	local function step()
-		local m = K.UPD_MIRRORS[idx]
-		if not m then
-			cb(false, "all mirrors failed")
-			return
-		end
-		idx = idx + 1
-		H.upd_http_get(H.upd_url(m, ref, file), function(ok, body)
-			if ok then cb(true, body) else step() end
-		end)
 	end
-	step()
+	if Config and type(Config.WriteString) == "function" then
+		Config.WriteString(K.DB_KEY, key, val == nil and "" or tostring(val))
+	end
 end
 
-function H.upd_parse_changelog(body, target_ver)
-	if type(body) ~= "string" then return nil end
-	local lang = loc.GetLanguage()
-	local blocks = {}
-	local cur_ver, cur_lang
-	for line in body:gmatch("[^\r\n]+") do
-		local v = line:match("^%[(v?%d+%.%d+%.%d+)%]")
-		if v then
-			cur_ver = v
-			cur_lang = nil
-			blocks[cur_ver] = { ru = {}, en = {} }
-		elseif cur_ver then
-			local lg = line:match("^(%a%a):%s*$")
-			if lg == "ru" or lg == "en" then
-				cur_lang = lg
-			elseif cur_lang and line:match("^%-%s+(.+)") then
-				local item = line:match("^%-%s+(.+)")
-				blocks[cur_ver][cur_lang][#blocks[cur_ver][cur_lang] + 1] = item
+function H.upd_can_open(path)
+	if not path or not io or type(io.open) ~= "function" then return false end
+	local f = io.open(path, "rb")
+	if not f then return false end
+	f:close()
+	return true
+end
+
+function H.upd_scripts_dir()
+	local dir = ""
+	if Engine and type(Engine.GetCheatDirectory) == "function" then
+		dir = tostring(Engine.GetCheatDirectory() or ""):gsub("\\", "/"):gsub("/+$", "")
+	end
+	if dir ~= "" and (H.upd_can_open(dir .. "/scripts/" .. K.UPD_FILE) or H.upd_can_open(dir .. "/debug.log") or H.upd_can_open(dir .. "/gui.json")) then
+		return dir .. "/scripts", dir
+	end
+	if H.upd_can_open("scripts/" .. K.UPD_FILE) or H.upd_can_open("debug.log") or H.upd_can_open("gui.json") then
+		return "scripts", "."
+	end
+	if dir ~= "" then
+		return dir .. "/scripts", dir
+	end
+	return nil, nil
+end
+
+function H.upd_is_browser_dup_name(fname)
+	local low = tostring(fname or ""):lower()
+	if low == "" or low == K.UPD_FILE:lower() then return false end
+	if low:match("^armlet_pro%s*%(%d+%)") then return true end
+	if low:match("^armlet_pro[_%-]%d+%.lua$") then return true end
+	if low:match("^armlet_pro%s*%-") then return true end
+	return false
+end
+
+function H.upd_read_log_scripts(cheat_dir)
+	local out = {}
+	if not cheat_dir or not io or type(io.open) ~= "function" then return out end
+	local log_path = (cheat_dir == "." or cheat_dir == "") and "debug.log" or (cheat_dir .. "/debug.log")
+	local f = io.open(log_path, "rb")
+	if not f then return out end
+	local txt = nil
+	if type(f.seek) == "function" then
+		local sz = f:seek("end")
+		if type(sz) == "number" then
+			f:seek("set", math.max(0, sz - 65536))
+			txt = f:read(65536)
+		end
+	end
+	if not txt then txt = f:read("*a") end
+	f:close()
+	if type(txt) ~= "string" or #txt == 0 then return out end
+	local last_pos = nil
+	local from = 1
+	while true do
+		local p = txt:find("loaded userscripts:", from, true)
+		if not p then break end
+		last_pos = p + 19
+		from = last_pos
+	end
+	if not last_pos then return out end
+	local chunk = txt:sub(last_pos)
+	local started = false
+	for raw in chunk:gmatch("([^\r\n]*)[\r\n]?") do
+		local line = raw:gsub("^%s+", ""):gsub("%s+$", "")
+		if line == "" then
+			if started then break end
+		else
+			local valid = line:find("%.lua$") and (not line:find('[/\\:%*%?"<>|]')) and (not line:find("..", 1, true))
+			if not valid then
+				if started then break end
+			else
+				started = true
+				out[#out + 1] = line
 			end
 		end
 	end
-	local b = target_ver and blocks[target_ver] or nil
-	if b then
-		local list = (#b[lang] > 0) and b[lang] or b.en
-		if #list > 0 then return list end
+	return out
+end
+
+function H.upd_inspect_file(path, fname)
+	if not path or not io or type(io.open) ~= "function" then return nil end
+	local f = io.open(path, "rb")
+	if not f then return nil end
+	local sz, head_txt, tail_txt = nil, nil, nil
+	if type(f.seek) == "function" then
+		sz = f:seek("end")
+		if type(sz) == "number" then
+			if sz < K.UPD_MIN_BYTES then
+				f:close()
+				return nil
+			end
+			f:seek("set", 0)
+			head_txt = f:read(math.min(sz, 393216))
+			f:seek("set", math.max(0, sz - 128))
+			tail_txt = f:read(128)
+		end
+	end
+	if not head_txt then
+		head_txt = f:read("*a")
+		tail_txt = head_txt and head_txt:sub(-128) or ""
+		sz = head_txt and #head_txt or 0
+	end
+	f:close()
+	if type(head_txt) ~= "string" or #head_txt < K.UPD_MIN_BYTES or type(tail_txt) ~= "string" then return nil end
+	if not head_txt:find("arp_grp_core", 1, true) then return nil end
+	if not head_txt:find('ITEM_NAME%s*=%s*"item_armlet"') then return nil end
+	if not head_txt:find('DB_KEY%s*=%s*"armlet_pro"') then return nil end
+	if not tail_txt:find("return%s+script%s*$") then return nil end
+	local ver = head_txt:match('\r?\n%s*VERSION%s*=%s*"(v?%d+%.%d+%.%d+)"') or head_txt:match('^%s*VERSION%s*=%s*"(v?%d+%.%d+%.%d+)"')
+	local ver_t = H.upd_parse_ver(ver) or { 0, 0, 0 }
+	return {
+		name = fname,
+		path = path,
+		size = sz,
+		ver = ver or "v0.0.0",
+		ver_t = ver_t,
+		is_canon = (fname:lower() == K.UPD_FILE:lower()),
+	}
+end
+
+function H.upd_scan_files(include_log)
+	local sdir, cdir = H.upd_scripts_dir()
+	if not sdir then return {} end
+	local cands = {}
+	local seen = {}
+	local function add_cand(nm)
+		if type(nm) ~= "string" or nm == "" then return end
+		local low = nm:lower()
+		if not seen[low] then
+			seen[low] = true
+			cands[#cands + 1] = nm
+		end
+	end
+	if include_log and cdir then
+		local logged = H.upd_read_log_scripts(cdir)
+		for i = 1, #logged do add_cand(logged[i]) end
+	end
+	add_cand(K.UPD_FILE)
+	for i = 1, 25 do
+		add_cand("armlet_pro (" .. tostring(i) .. ").lua")
+	end
+	for i = 1, 15 do
+		add_cand("armlet_pro(" .. tostring(i) .. ").lua")
+		add_cand("armlet_pro_" .. tostring(i) .. ".lua")
+		add_cand("armlet_pro-" .. tostring(i) .. ".lua")
+	end
+	add_cand("armlet_pro (1) (1).lua")
+	add_cand("armlet_pro (2) (1).lua")
+	add_cand("armlet_pro - Copy.lua")
+	add_cand("armlet_pro - копия.lua")
+	local found = {}
+	for i = 1, #cands do
+		local nm = cands[i]
+		local rec = H.upd_inspect_file(sdir .. "/" .. nm, nm)
+		if rec then found[#found + 1] = rec end
+	end
+	return found
+end
+
+function H.upd_consolidate_files()
+	local sdir = H.upd_scripts_dir()
+	if not sdir then return 0, 0, false end
+	local files = H.upd_scan_files(true)
+	if #files <= 1 then return 0, 0, false end
+	local best, canon, had_old = nil, nil, false
+	for i = 1, #files do
+		local f = files[i]
+		if f.is_canon then canon = f end
+		if H.upd_ver_cmp(f.ver_t, K.DUP_GUARD_MIN_VER) < 0 then had_old = true end
+		if not best then
+			best = f
+		else
+			local cmp = H.upd_ver_cmp(f.ver_t, best.ver_t)
+			if cmp > 0 or (cmp == 0 and f.is_canon and not best.is_canon) then best = f end
+		end
+	end
+	local my_ver_t = H.upd_parse_ver(K.VERSION)
+	if not best or (my_ver_t and H.upd_ver_cmp(best.ver_t, my_ver_t) < 0) then
+		return 0, #files, false
+	end
+	local canon_path = sdir .. "/" .. K.UPD_FILE
+	local canon_ok = false
+	if canon and H.upd_ver_cmp(canon.ver_t, best.ver_t) == 0 then
+		local cb = H.upd_read_file(canon.path)
+		if cb and H.upd_validate_script(cb, canon.ver) then
+			canon_ok = true
+			canon_path = canon.path
+		end
+	end
+	if not canon_ok then
+		local src_bytes = H.upd_read_file(best.path)
+		if src_bytes and H.upd_validate_script(src_bytes, best.ver) then
+			if src_bytes:sub(1, 3) == "\239\187\191" then src_bytes = src_bytes:sub(4) end
+			if H.upd_write_file(canon_path, src_bytes) and H.upd_read_file(canon_path) == src_bytes then
+				canon_ok = true
+			end
+		end
+	end
+	if not canon_ok then return 0, #files - 1, false end
+	local canon_low = canon_path:lower()
+	local removed, locked = 0, 0
+	for i = 1, #files do
+		local f = files[i]
+		if f.path:lower() ~= canon_low and not f.is_canon then
+			if os and type(os.remove) == "function" then os.remove(f.path) end
+			if H.upd_read_file(f.path) == nil then
+				removed = removed + 1
+				if Log and type(Log.Write) == "function" then
+					Log.Write("[Armlet Pro] Removed duplicate script: " .. f.name .. " (" .. f.ver .. ")")
+				end
+			else
+				locked = locked + 1
+				if Log and type(Log.Write) == "function" then
+					Log.Write("[Armlet Pro] Failed to remove duplicate script: " .. f.name)
+				end
+			end
+		end
+	end
+	local need_reload = had_old or (my_ver_t ~= nil and H.upd_ver_cmp(best.ver_t, my_ver_t) > 0)
+	return removed, locked, need_reload
+end
+
+function H.upd_script_path()
+	local sdir = H.upd_scripts_dir()
+	if debug and type(debug.getinfo) == "function" then
+		local info = debug.getinfo(1, "S")
+		local src = info and info.source
+		if type(src) == "string" and src:sub(1, 1) == "@" then
+			local cand = src:sub(2):gsub("\\", "/")
+			local base = cand:match("([^/]+)$")
+			if cand ~= "" and cand:find("%.lua$") and base and not H.upd_is_browser_dup_name(base) and H.upd_read_file(cand) ~= nil then
+				return cand
+			end
+		end
+	end
+	local files = H.upd_scan_files(true)
+	if #files == 1 and not H.upd_is_browser_dup_name(files[1].name) then
+		return files[1].path
+	end
+	if sdir then
+		return sdir .. "/" .. K.UPD_FILE
 	end
 	return nil
 end
 
-function H.upd_check(manual)
-	if state.upd.busy then return end
-	state.upd.busy = true
-	state.upd.status = "checking"
-	state.upd.last_check_at = H.now()
+function H.upd_refresh_ui()
+	if not ui.upd_status then return end
+	local u = state.upd
+	local st = u.st
+	local cur = K.VERSION
+	local lat = u.latest or cur
+	local mode = ui.upd_mode and ui.upd_mode:Get() or 0
+	local text = cur
+	if (u.dup_warn or 0) > 0 then
+		text = string.format(L("arp_upd_st_dup"), cur, u.dup_warn)
+	elseif u.checked_latest then
+		text = string.format(L("arp_upd_st_idle"), cur)
+	elseif mode == 2 then
+		text = string.format(L("arp_upd_st_off"), cur)
+	end
+	if st == "checking" then
+		text = string.format(L("arp_upd_st_checking"), cur)
+	elseif st == "downloading" then
+		text = string.format(L("arp_upd_st_downloading"), lat)
+	elseif st == "avail" then
+		text = string.format(L("arp_upd_st_avail"), lat)
+	elseif st == "ready" then
+		text = string.format(L("arp_upd_st_ready"), lat)
+	elseif st == "err" then
+		text = string.format(L("arp_upd_st_err"), cur)
+	elseif st == "nowrite" then
+		text = string.format(L("arp_upd_st_nowrite"), lat)
+	end
+	u.last_lang = loc.GetLanguage()
+	u.last_mode = mode
+	ui.upd_status:ForceLocalization(text)
+	ui.upd_status:Name(text)
+	if ui.upd_reload then
+		ui.upd_reload:Visible(u.pending_reload == true or u.dup_reload_at ~= nil)
+	end
+end
 
-	local function check_ref(ref)
-		H.upd_fetch_first("version.txt", ref, function(ok, body)
-			if not ok then
-				state.upd.busy = false
-				state.upd.status = "error"
-				state.upd.err = body
-				return
-			end
-			local rv = body:match("(v?%d+%.%d+%.%d+)")
-			state.upd.remote_ver = rv
-			state.upd.remote_sha = ref
-			if rv and H.ver_gt(rv, K.VERSION) then
-				state.upd.status = "available"
-				H.upd_fetch_first("changelog.txt", ref, function(ok_c, cbody)
-					if ok_c then
-						state.upd.remote_changelog = H.upd_parse_changelog(cbody, rv)
-					end
-					state.upd.busy = false
-					local mode = ui.upd_mode:Get()
-					if mode == 1 and not Engine.IsInGame() then
-						H.upd_install()
-					elseif manual or mode == 0 then
-						state.upd.card_open = true
-					end
-				end)
-			else
-				state.upd.busy = false
-				state.upd.status = "latest"
-				if manual then
-					H.dbg("Up to date (" .. K.VERSION .. ")")
+function H.upd_mirror_url(mirror, ref, file)
+	local url = mirror.base .. ref .. "/" .. file
+	if mirror.bust and ref == "main" and os and type(os.time) == "function" then
+		state.upd.http_seq = (state.upd.http_seq or 0) + 1
+		url = url .. "?t=" .. tostring(math.floor(os.time())) .. "_" .. tostring(state.upd.http_seq)
+	end
+	return url
+end
+
+function H.upd_fetch(urls, idx, timeout_sec, validate_fn, on_done, is_stale_fn)
+	if is_stale_fn and is_stale_fn() then return end
+	if not HTTP or type(HTTP.Request) ~= "function" then
+		on_done(false, "no_http")
+		return
+	end
+	local url = urls[idx]
+	if not url then
+		on_done(false, "no_url")
+		return
+	end
+	local u = state.upd
+	u.http_seq = (u.http_seq or 0) + 1
+	local tag = "arp_upd_" .. tostring(u.http_seq) .. "_" .. tostring(idx)
+	local sent = HTTP.Request("GET", url, { timeout = timeout_sec or 8, headers = { ["User-Agent"] = "Umbrella-ArmletPro" } }, function(res)
+		if is_stale_fn and is_stale_fn() then return end
+		local body = res and res.response or nil
+		local code = res and tonumber(res.code) or 0
+		local ok = (code == 200) and type(body) == "string" and #body > 0
+		if ok and validate_fn then
+			ok = validate_fn(body) == true
+		end
+		if ok then
+			on_done(true, body)
+			return
+		end
+		if idx < #urls then
+			H.upd_fetch(urls, idx + 1, timeout_sec, validate_fn, on_done, is_stale_fn)
+		else
+			local err = res and (res.error_message or tostring(res.code or "err")) or "err"
+			H.upd_log("Fetch failed on all mirrors (last code=" .. tostring(code) .. ", err=" .. tostring(err) .. ", url=" .. tostring(url) .. ")")
+			on_done(false, err)
+		end
+	end, tag)
+	if sent == false then
+		if idx < #urls then
+			H.upd_fetch(urls, idx + 1, timeout_sec, validate_fn, on_done, is_stale_fn)
+		else
+			on_done(false, "send_fail")
+		end
+	end
+end
+
+function H.upd_parse_changelog_all(body)
+	if type(body) ~= "string" or #body == 0 then return nil end
+	if body:sub(1, 3) == "\239\187\191" then body = body:sub(4) end
+	local sections = {}
+	local cur_sec = nil
+	local cur_lang = nil
+	local function ensure_sec(ver_str)
+		local s = { ver = ver_str or K.VERSION, ru = {}, en = {} }
+		sections[#sections + 1] = s
+		cur_sec = s
+		cur_lang = nil
+	end
+	for raw in body:gmatch("[^\r\n]+") do
+		local line = raw:gsub("^%s+", ""):gsub("%s+$", "")
+		local hdr = line:match("^%[(.-)%]$")
+		if hdr then
+			local hv = H.upd_parse_ver(hdr)
+			local vlabel = hv and string.format("v%d.%d.%d", hv[1], hv[2], hv[3]) or hdr
+			ensure_sec(vlabel)
+		elseif line ~= "" then
+			local low = line:lower()
+			if low == "ru:" then
+				if not cur_sec then ensure_sec(K.VERSION) end
+				cur_lang = "ru"
+			elseif low == "en:" then
+				if not cur_sec then ensure_sec(K.VERSION) end
+				cur_lang = "en"
+			elseif line:sub(1, 1) == "-" or line:sub(1, 1) == "*" then
+				if not cur_sec then ensure_sec(K.VERSION) end
+				local item = line:sub(2):gsub("^%s+", ""):gsub("%s+$", "")
+				if item ~= "" then
+					local dst = (cur_lang == "en") and cur_sec.en or cur_sec.ru
+					if #dst < 20 then dst[#dst + 1] = item end
 				end
+			end
+		end
+	end
+	local out = {}
+	for i = 1, #sections do
+		local s = sections[i]
+		if #s.ru > 0 or #s.en > 0 then
+			if #s.ru == 0 then s.ru = s.en end
+			if #s.en == 0 then s.en = s.ru end
+			out[#out + 1] = s
+		end
+	end
+	if #out == 0 then return nil end
+	return out
+end
+
+function H.upd_parse_changelog(body, target_ver)
+	local all = H.upd_parse_changelog_all(body)
+	if not all then return nil end
+	local tgt_v = H.upd_parse_ver(target_ver)
+	if tgt_v then
+		for i = 1, #all do
+			local hv = H.upd_parse_ver(all[i].ver)
+			if hv and H.upd_ver_cmp(hv, tgt_v) == 0 then
+				return { ru = all[i].ru, en = all[i].en }
+			end
+		end
+	end
+	return { ru = all[1].ru, en = all[1].en }
+end
+
+function H.upd_resolve_head_ref(on_done, is_stale_fn)
+	local api_url = K.UPD_HEAD_API
+	if not api_url or api_url == "" then
+		on_done("main")
+		return
+	end
+	H.upd_fetch({ api_url }, 1, 5, function(body)
+		local sha = type(body) == "string" and body:match('"sha"%s*:%s*"([0-9a-fA-F]+)"') or nil
+		return sha ~= nil and #sha == 40
+	end, function(ok, body)
+		if is_stale_fn and is_stale_fn() then return end
+		local sha = ok and type(body) == "string" and body:match('"sha"%s*:%s*"([0-9a-fA-F]+)"') or nil
+		if sha and #sha == 40 then
+			state.upd.head_sha = sha
+			on_done(sha)
+		else
+			on_done("main")
+		end
+	end, is_stale_fn)
+end
+
+function H.upd_fetch_changelog(target_ver, on_done, pref_ref)
+	local function do_fetch(ref)
+		local urls = {}
+		if ref and ref ~= "" and ref ~= "main" then
+			for _, m in ipairs(K.UPD_MIRRORS) do
+				urls[#urls + 1] = H.upd_mirror_url(m, ref, "changelog.txt")
+			end
+		end
+		for _, m in ipairs(K.UPD_MIRRORS) do
+			urls[#urls + 1] = H.upd_mirror_url(m, "main", "changelog.txt")
+		end
+		if target_ver and target_ver ~= "" and target_ver ~= "main" and target_ver ~= ref then
+			for _, m in ipairs(K.UPD_MIRRORS) do
+				urls[#urls + 1] = H.upd_mirror_url(m, target_ver, "changelog.txt")
+			end
+		end
+		H.upd_fetch(urls, 1, 6, function(body)
+			return type(body) == "string" and #body > 0 and not body:find("^%s*<")
+		end, function(ok, body)
+			if ok then
+				local hist = H.upd_parse_changelog_all(body)
+				if hist then
+					state.upd.remote_history = hist
+					state.upd.layout_cache = nil
+				end
+				if on_done then on_done(H.upd_parse_changelog(body, target_ver), hist) end
+			else
+				if on_done then on_done(nil, nil) end
 			end
 		end)
 	end
-
-	H.upd_http_get(K.UPD_HEAD_API, function(ok, body)
-		local sha = ok and body:match('"sha"%s*:%s*"([%x]+)"') or nil
-		check_ref(sha or "main")
-	end)
+	if pref_ref then
+		do_fetch(pref_ref)
+	else
+		H.upd_resolve_head_ref(do_fetch)
+	end
 end
 
-function H.upd_install()
-	if state.upd.busy then return end
-	state.upd.busy = true
-	state.upd.status = "installing"
-	local ref = state.upd.remote_sha or "main"
-	H.upd_fetch_first(K.UPD_FILE, ref, function(ok, body)
-		state.upd.busy = false
-		if (not ok) or (not body) or (#body < K.UPD_MIN_BYTES) or (not body:find("return script", 1, true)) then
-			state.upd.status = "error"
-			state.upd.err = "invalid payload"
+function H.upd_fetch_remote_history(on_done, pref_ref)
+	H.upd_fetch_changelog(nil, function(_, hist)
+		if on_done then on_done(hist) end
+	end, pref_ref)
+end
+
+function H.upd_open_card(mode)
+	local u = state.upd
+	u.card_open = true
+	u.card_mode = mode or "whatsnew"
+	u.card_opened_at = os.clock()
+	u.mouse_down = false
+	u.scroll = 0
+	u.max_scroll = 0
+	u.sb_rect = nil
+	u.sb_drag = nil
+end
+
+function H.upd_wrap_lines(font, fsz, text, max_w)
+	local lines = {}
+	local cur = ""
+	for word in tostring(text or ""):gmatch("%S+") do
+		local cand = (cur == "") and word or (cur .. " " .. word)
+		if cur ~= "" and Render.TextSize(font, fsz, cand).x > max_w then
+			lines[#lines + 1] = cur
+			cur = word
+		else
+			cur = cand
+		end
+	end
+	if cur ~= "" then lines[#lines + 1] = cur end
+	if #lines == 0 then lines[1] = "" end
+	return lines
+end
+
+function H.upd_notes_for_card()
+	local u = state.upd
+	local is_ru = (loc.GetLanguage() == "ru")
+	if u.card_mode == "avail" or u.card_mode == "downloading" or u.card_mode == "ready" then
+		if u.remote_notes then
+			local list = is_ru and u.remote_notes.ru or u.remote_notes.en
+			if list and #list > 0 then return list end
+		end
+		return { L("arp_upd_card_fallback") }
+	end
+	local local_list = is_ru and K.CHANGELOG.ru or K.CHANGELOG.en
+	if local_list and #local_list > 0 then return local_list end
+	return K.CHANGELOG.en or { L("arp_upd_card_fallback") }
+end
+
+function H.upd_sections_for_card()
+	local u = state.upd
+	if u.card_mode == "avail" or u.card_mode == "downloading" or u.card_mode == "ready" then
+		return { { ver = tostring(u.latest or K.VERSION), items = H.upd_notes_for_card() } }
+	end
+	local is_ru = (loc.GetLanguage() == "ru")
+	local hist = (type(u.remote_history) == "table" and #u.remote_history > 0) and u.remote_history or K.CHANGELOG_HISTORY
+	if type(hist) == "table" and #hist > 0 then
+		local out = {}
+		for i = 1, #hist do
+			local e = hist[i]
+			local list = (is_ru and e.ru or e.en) or e.en
+			if list and #list > 0 then
+				out[#out + 1] = { ver = e.ver, items = list }
+			end
+		end
+		if #out > 0 then return out end
+	end
+	return { { ver = K.VERSION, items = H.upd_notes_for_card() } }
+end
+
+function H.upd_get_layout(text_w)
+	local u = state.upd
+	local lang = loc.GetLanguage()
+	local c = u.layout_cache
+	if c
+		and c.mode == u.card_mode
+		and c.latest == u.latest
+		and c.notes == u.remote_notes
+		and c.history == u.remote_history
+		and c.lang == lang
+		and c.text_w == text_w
+		and c.font_n == R.font_n
+		and c.font_b == R.font_b
+	then
+		return c
+	end
+	local sections = H.upd_sections_for_card()
+	local multi_ver = (#sections > 1)
+	local wrapped_secs = {}
+	local y = 0
+	for s_i = 1, #sections do
+		local sec = sections[s_i]
+		local s_items = sec.items or {}
+		local sy0 = y
+		local v_lbl = tostring(sec.ver or "")
+		local vpw = 0
+		if multi_ver then
+			vpw = Render.TextSize(R.font_b, 11, v_lbl).x + 12
+			y = y + 24
+		end
+		local w_bullets = {}
+		for b_i = 1, #s_items do
+			local lines = H.upd_wrap_lines(R.font_n, 13, s_items[b_i], text_w)
+			local bh = #lines * 17
+			local by0 = y
+			w_bullets[#w_bullets + 1] = { lines = lines, bh = bh, y0 = by0, y1 = by0 + bh }
+			y = y + bh + 6
+		end
+		if multi_ver and s_i < #sections then y = y + 8 end
+		wrapped_secs[#wrapped_secs + 1] = { ver = v_lbl, vpw = vpw, y0 = sy0, y1 = y, bullets = w_bullets }
+	end
+	c = {
+		mode = u.card_mode,
+		latest = u.latest,
+		notes = u.remote_notes,
+		history = u.remote_history,
+		lang = lang,
+		text_w = text_w,
+		font_n = R.font_n,
+		font_b = R.font_b,
+		multi_ver = multi_ver,
+		content_h = y,
+		sections = wrapped_secs,
+	}
+	u.layout_cache = c
+	return c
+end
+
+function H.upd_install(target_ver, manual)
+	local u = state.upd
+	if u.st == "downloading" and (os.clock() - (u.busy_since or 0)) <= 125 then return end
+	u.req_id = (u.req_id or 0) + 1
+	local my_id = u.req_id
+	u.st = "downloading"
+	u.busy_since = os.clock()
+	u.latest = target_ver
+	if manual then
+		if not u.card_open then
+			H.upd_open_card("downloading")
+		else
+			u.card_mode = "downloading"
+		end
+	end
+	H.upd_refresh_ui()
+	local is_stale = function() return u.req_id ~= my_id end
+	local function start_download(ref)
+		if is_stale() then return end
+		local urls = {}
+		if ref and ref ~= "" and ref ~= "main" then
+			for _, m in ipairs(K.UPD_MIRRORS) do
+				urls[#urls + 1] = H.upd_mirror_url(m, ref, K.UPD_FILE)
+			end
+		end
+		for _, m in ipairs(K.UPD_MIRRORS) do
+			urls[#urls + 1] = H.upd_mirror_url(m, "main", K.UPD_FILE)
+		end
+		if target_ver and target_ver ~= "" and target_ver ~= "main" and target_ver ~= ref then
+			for _, m in ipairs(K.UPD_MIRRORS) do
+				urls[#urls + 1] = H.upd_mirror_url(m, target_ver, K.UPD_FILE)
+			end
+		end
+		H.upd_log("Downloading update " .. tostring(target_ver) .. " (ref=" .. tostring(ref) .. ")...")
+		H.upd_fetch(urls, 1, 15, function(body)
+			return H.upd_validate_script(body, target_ver)
+		end, function(ok, body)
+			if is_stale() then return end
+			if not ok then
+				u.st = "err"
+				u.err = tostring(body or "dl")
+				H.upd_refresh_ui()
+				return
+			end
+			if body:sub(1, 3) == "\239\187\191" then body = body:sub(4) end
+			local path = H.upd_script_path()
+			local wrote = path ~= nil and H.upd_write_file(path, body) and H.upd_read_file(path) == body
+			if not wrote then
+				local fname = (path and path:match("([^/]+)$")) or K.UPD_FILE
+				local rel_path = "scripts/" .. fname
+				if rel_path ~= path and H.upd_write_file(rel_path, body) and H.upd_read_file(rel_path) == body then
+					path = rel_path
+					wrote = true
+				end
+			end
+			if not wrote then
+				H.upd_log("Update write failed: " .. tostring(path or "nil"))
+				u.st = "nowrite"
+				u.err = "write"
+				H.upd_refresh_ui()
+				return
+			end
+			local path_low = path:lower()
+			local all_files = H.upd_scan_files(true)
+			for i = 1, #all_files do
+				local f = all_files[i]
+				if f.path:lower() ~= path_low then
+					if os and type(os.remove) == "function" then os.remove(f.path) end
+					if H.upd_read_file(f.path) == nil then
+						H.upd_log("Cleaned duplicate after update: " .. f.name)
+					end
+				end
+			end
+			H.upd_kv_set("upd_post_ver", target_ver)
+			u.st = "ready"
+			u.pending_reload = true
+			local in_game_now = Engine and type(Engine.IsInGame) == "function" and Engine.IsInGame()
+			u.force_reload = (manual and not in_game_now) and true or false
+			u.reload_at = os.clock() + 1.2
+			if u.card_open then u.card_mode = "ready" end
+			H.upd_refresh_ui()
+			if Render and type(Render.CenteredNotification) == "function" then
+				Render.CenteredNotification(string.format(L("arp_upd_toast_ready"), target_ver), 5.0)
+			end
+		end, is_stale)
+	end
+	if u.head_sha and #u.head_sha == 40 then
+		start_download(u.head_sha)
+	else
+		H.upd_resolve_head_ref(start_download, is_stale)
+	end
+end
+
+function H.upd_check(manual)
+	local u = state.upd
+	local clk = os.clock()
+	if u.st == "downloading" and (clk - (u.busy_since or 0)) <= 125 then return end
+	if u.st == "checking" and (clk - (u.busy_since or 0)) <= (manual and 4 or 30) then return end
+	local mode = ui.upd_mode and ui.upd_mode:Get() or 0
+	if not manual and mode == 2 then return end
+	u.req_id = (u.req_id or 0) + 1
+	local my_id = u.req_id
+	u.st = "checking"
+	u.busy_since = clk
+	H.upd_refresh_ui()
+	local is_stale = function() return u.req_id ~= my_id end
+	H.upd_resolve_head_ref(function(ref)
+		if is_stale() then return end
+		local urls = {}
+		if ref and ref ~= "" and ref ~= "main" then
+			for _, m in ipairs(K.UPD_MIRRORS) do
+				urls[#urls + 1] = H.upd_mirror_url(m, ref, "version.txt")
+			end
+		end
+		for _, m in ipairs(K.UPD_MIRRORS) do
+			urls[#urls + 1] = H.upd_mirror_url(m, "main", "version.txt")
+		end
+		H.upd_fetch(urls, 1, 6, function(body)
+			return H.upd_parse_ver(body) ~= nil and not body:find("<")
+		end, function(ok, body)
+			if is_stale() then return end
+			if not ok then
+				u.st = "err"
+				u.err = tostring(body or "ver")
+				H.upd_refresh_ui()
+				return
+			end
+			local rv_t = H.upd_parse_ver(body)
+			local cv_t = H.upd_parse_ver(K.VERSION)
+			if not rv_t or not cv_t then
+				u.st = "err"
+				H.upd_refresh_ui()
+				return
+			end
+			local rv = string.format("v%d.%d.%d", rv_t[1], rv_t[2], rv_t[3])
+			if H.upd_ver_cmp(rv_t, cv_t) <= 0 then
+				u.checked_latest = true
+				u.st = u.pending_reload and "ready" or "idle"
+				H.upd_refresh_ui()
+				H.upd_fetch_remote_history(nil, ref)
+				if manual and not u.pending_reload and Render and type(Render.CenteredNotification) == "function" then
+					Render.CenteredNotification(string.format(L("arp_upd_toast_latest"), K.VERSION), 4.0)
+				end
+				return
+			end
+			u.latest = rv
+			local cur_mode = ui.upd_mode and ui.upd_mode:Get() or 0
+			if cur_mode == 1 then
+				H.upd_install(rv, manual)
+				return
+			end
+			u.st = "avail"
+			H.upd_refresh_ui()
+			if manual then
+				u.auto_shown = rv
+				H.upd_open_card("avail")
+			end
+			H.upd_fetch_changelog(rv, function(notes)
+				if is_stale() then return end
+				u.remote_notes = notes
+				u.layout_cache = nil
+				local skip_ver = tostring(H.upd_kv_get("upd_skip_ver", "") or "")
+				local in_game = Engine and type(Engine.IsInGame) == "function" and Engine.IsInGame()
+				if manual then
+					if not u.card_open then H.upd_open_card("avail") end
+				elseif (not in_game) and rv ~= skip_ver and u.auto_shown ~= rv then
+					u.auto_shown = rv
+					H.upd_open_card("avail")
+				elseif u.notified ~= rv then
+					u.notified = rv
+					if Render and type(Render.CenteredNotification) == "function" then
+						Render.CenteredNotification(string.format(L("arp_upd_toast_avail"), rv), 6.0)
+					end
+				end
+			end, ref)
+		end, is_stale)
+	end, is_stale)
+end
+
+function H.upd_dedup_on_load()
+	local u = state.upd
+	local removed, locked, need_reload = H.upd_consolidate_files()
+	u.dup_warn = (locked > 0) and locked or nil
+	if locked > 0 and Render and type(Render.CenteredNotification) == "function" then
+		Render.CenteredNotification(string.format(L("arp_upd_toast_dedup_lock"), locked), 9.0)
+	end
+	if removed > 0 then
+		if need_reload then
+			H.upd_kv_set("dup_cleaned", tostring(removed))
+			local now_ts = (os and type(os.time) == "function") and os.time() or 0
+			local last_ts = tonumber(H.upd_kv_get("dup_reload_at", 0)) or 0
+			if now_ts == 0 or (now_ts - last_ts) >= 60 then
+				u.dup_reload_at = os.clock() + 1.0
+				u.pending_reload = true
+			elseif Render and type(Render.CenteredNotification) == "function" then
+				Render.CenteredNotification(string.format(L("arp_upd_toast_dedup"), removed), 7.0)
+			end
+		elseif Render and type(Render.CenteredNotification) == "function" then
+			Render.CenteredNotification(string.format(L("arp_upd_toast_dedup"), removed), 7.0)
+		end
+	end
+	local prev_cleaned = tonumber(H.upd_kv_get("dup_cleaned", "")) or 0
+	if prev_cleaned > 0 and not u.dup_reload_at then
+		H.upd_kv_set("dup_cleaned", nil)
+		if Render and type(Render.CenteredNotification) == "function" then
+			Render.CenteredNotification(string.format(L("arp_upd_toast_dedup"), prev_cleaned), 7.0)
+		end
+	end
+end
+
+function H.upd_tick()
+	local u = state.upd
+	local clk = os.clock()
+	if clk - (u.last_tick or 0) < 0.05 then return end
+	u.last_tick = clk
+	local lang = loc.GetLanguage()
+	local cur_mode_ui = ui.upd_mode and ui.upd_mode:Get() or 0
+	if u.last_lang ~= lang or u.last_mode ~= cur_mode_ui then
+		H.upd_refresh_ui()
+	end
+	local in_game = Engine and type(Engine.IsInGame) == "function" and Engine.IsInGame()
+	if (not u.post_checked) and not in_game then
+		u.post_checked = true
+		local pv = tostring(H.upd_kv_get("upd_post_ver", "") or "")
+		if pv == K.VERSION then
+			H.upd_kv_set("upd_post_ver", nil)
+			H.upd_open_card("done")
+			H.upd_fetch_remote_history()
+		end
+	end
+	if u.dup_reload_at and clk >= u.dup_reload_at and not in_game then
+		u.dup_reload_at = nil
+		local now_ts = (os and type(os.time) == "function") and os.time() or 0
+		if now_ts > 0 then H.upd_kv_set("dup_reload_at", now_ts) end
+		if Engine and type(Engine.ReloadScriptSystem) == "function" then
+			Engine.ReloadScriptSystem()
+		end
+		return
+	end
+	if u.pending_reload and u.reload_at and clk >= u.reload_at then
+		if (not in_game) or u.force_reload then
+			u.reload_at = nil
+			if Engine and type(Engine.ReloadScriptSystem) == "function" then
+				Engine.ReloadScriptSystem()
+			end
 			return
 		end
-		local path = "scripts/" .. K.UPD_FILE
-		local f = io.open(path, "wb")
-		if f then
-			f:write(body)
-			f:close()
-			state.upd.status = "installed"
-			state.upd.card_open = true
-			H.dbg("Updated to " .. tostring(state.upd.remote_ver) .. "!")
+	end
+	if cur_mode_ui == 2 then return end
+	if u.first then
+		if clk - u.start_clock >= 2.0 then
+			u.first = false
+			u.next_tick = clk + K.UPD_CHECK_SEC
+			H.upd_check(false)
+		end
+	elseif clk >= u.next_tick then
+		u.next_tick = clk + K.UPD_CHECK_SEC
+		H.upd_check(false)
+	end
+end
+
+local function upd_col_alpha(c, mul)
+	local a = math.floor((c and c.a or 255) * H.clamp(mul or 1, 0, 1))
+	return Color(c and c.r or 255, c and c.g or 255, c and c.b or 255, a)
+end
+
+local function upd_center_text(font, fsz, text, bx, by, bw, bh, col)
+	local sz = Render.TextSize(font, fsz, text)
+	Render.Text(font, fsz, text, Vec2(bx + (bw - sz.x) * 0.5, by + (bh - sz.y) * 0.5), col)
+end
+
+function H.upd_draw_btn(id, bx, by, bw, bh, label, accent_fill, e, ac)
+	local hov = Input.IsCursorInRect(bx, by, bw, bh)
+	local u = state.upd
+	u.btns[#u.btns + 1] = { id = id, x = bx, y = by, w = bw, h = bh }
+	local bg, bdr, txt
+	if accent_fill == "primary" then
+		local boost = hov and 18 or 0
+		bg = Color(math.min(255, ac.r + boost), math.min(255, ac.g + boost), math.min(255, ac.b + boost), math.floor((hov and 245 or 220) * e))
+		bdr = Color(math.min(255, ac.r + 25), math.min(255, ac.g + 25), math.min(255, ac.b + 25), math.floor(235 * e))
+		txt = Color(255, 255, 255, math.floor(255 * e))
+	elseif accent_fill == "soft" then
+		bg = Color(255, 255, 255, math.floor((hov and 26 or 14) * e))
+		bdr = Color(255, 255, 255, math.floor((hov and 48 or 24) * e))
+		txt = Color(230, 234, 242, math.floor(245 * e))
+	else
+		bg = Color(255, 255, 255, math.floor((hov and 16 or 6) * e))
+		bdr = Color(255, 255, 255, math.floor((hov and 30 or 12) * e))
+		txt = Color(175, 182, 196, math.floor((hov and 245 or 200) * e))
+	end
+	Render.FilledRect(Vec2(bx, by), Vec2(bx + bw, by + bh), bg, 6, Enum.DrawFlags.RoundCornersAll)
+	Render.Rect(Vec2(bx, by), Vec2(bx + bw, by + bh), bdr, 6, Enum.DrawFlags.RoundCornersAll, 1)
+	upd_center_text(R.font_panel, 13, label, bx, by, bw, bh, txt)
+end
+
+function H.upd_draw_card()
+	local u = state.upd
+	if not u.card_open then
+		if u.card_rect ~= nil then
+			u.card_rect = nil
+			u.btns = {}
+			u.sb_rect = nil
+			u.sb_drag = nil
+		end
+		return
+	end
+	local in_game = Engine and type(Engine.IsInGame) == "function" and Engine.IsInGame()
+	if in_game and u.card_mode == "done" then
+		u.card_open = false
+		u.card_rect = nil
+		u.btns = {}
+		u.sb_rect = nil
+		u.sb_drag = nil
+		return
+	end
+	R.ensure_fonts()
+	local scr = Render.ScreenSize()
+	local theme = R.get_theme()
+	local ac = theme.primary
+	local clk = os.clock()
+	local t = H.clamp((clk - (u.card_opened_at or clk)) / 0.18, 0, 1)
+	local inv_t = 1 - t
+	local e = 1 - inv_t * inv_t * inv_t
+
+	local w = 368
+	local pad = 16
+	local text_w = w - pad * 2 - 26
+	local layout = H.upd_get_layout(text_w)
+	local wrapped_secs = layout.sections
+	local multi_ver = layout.multi_ver
+	local content_h = layout.content_h
+	local max_view_h = math.max(150, math.min(310, math.floor(scr.y * 0.42)))
+	local view_h = math.min(content_h, max_view_h)
+	u.max_scroll = math.max(0, content_h - view_h)
+	u.scroll = H.clamp(u.scroll or 0, 0, u.max_scroll)
+
+	local is_dl = (u.st == "downloading")
+	local is_ready = (u.pending_reload == true) or (u.card_mode == "ready")
+	local is_avail = (u.card_mode == "avail") and (not is_ready)
+	local extra_h = (is_dl or is_ready) and 28 or 0
+	local header_h = 46
+	local footer_h = 30
+	local h = pad + header_h + 10 + view_h + extra_h + 10 + footer_h + pad
+
+	local px = math.max(12, math.floor(scr.x - w - 20))
+	local py = math.floor(64 + (1 - e) * 8)
+	u.card_rect = { x = px, y = py, w = w, h = h }
+	u.btns = {}
+
+	-- Shadow + Card background + Outline + Top accent line
+	Render.FilledRect(Vec2(px - 2, py + 3), Vec2(px + w + 2, py + h + 5), Color(0, 0, 0, math.floor(105 * e)), 12, Enum.DrawFlags.RoundCornersAll)
+	Render.FilledRect(Vec2(px, py), Vec2(px + w, py + h), upd_col_alpha(theme.bg, e * 0.96), 10, Enum.DrawFlags.RoundCornersAll)
+	Render.Rect(Vec2(px, py), Vec2(px + w, py + h), upd_col_alpha(theme.outline, e), 10, Enum.DrawFlags.RoundCornersAll, 1.0)
+	Render.FilledRect(Vec2(px + 12, py), Vec2(px + w - 12, py + 2), upd_col_alpha(ac, 0.88 * e), 1, Enum.DrawFlags.RoundCornersAll)
+
+	local ix = px + pad
+	local iy = py + pad + 2
+	if R.armlet_img then
+		Render.Image(R.armlet_img, Vec2(ix, iy), Vec2(24, 24), Color(255, 255, 255, math.floor(255 * e)), 5, Enum.DrawFlags.RoundCornersAll, Vec2(0, 0), Vec2(1, 1), 0)
+	end
+
+	local tx = ix + 34
+	Render.Text(R.font_panel, 15, L("arp_upd_card_title"), Vec2(tx, py + pad - 1), upd_col_alpha(theme.text, e))
+	local sub_key = "arp_upd_card_sub_cur"
+	if u.card_mode == "done" or is_ready then
+		sub_key = "arp_upd_card_sub_done"
+	elseif is_avail then
+		sub_key = "arp_upd_card_sub_avail"
+	end
+	Render.Text(R.font_panel, 13, L(sub_key), Vec2(tx, py + pad + 17), upd_col_alpha(theme.subtext, e))
+
+	local pill_text = K.VERSION
+	local pill_col = upd_col_alpha(ac, e)
+	local pill_bg = upd_col_alpha(ac, 0.16 * e)
+	if is_avail or is_dl then
+		pill_text = K.VERSION .. " -> " .. tostring(u.latest or K.VERSION)
+	elseif is_ready or u.card_mode == "done" then
+		pill_text = tostring(u.latest or K.VERSION)
+		pill_col = upd_col_alpha(theme.active, e)
+		pill_bg = upd_col_alpha(theme.active, 0.16 * e)
+	end
+	local psz = Render.TextSize(R.font_panel, 12, pill_text)
+	local pw = psz.x + 14
+	local ph = 20
+	local cx = px + w - pad - 20
+	local cy = py + pad + 1
+	local pbx = cx - pw - 8
+	local pby = cy + 1
+	Render.FilledRect(Vec2(pbx, pby), Vec2(pbx + pw, pby + ph), pill_bg, 5, Enum.DrawFlags.RoundCornersAll)
+	upd_center_text(R.font_panel, 12, pill_text, pbx, pby, pw, ph, pill_col)
+
+	local xhov = Input.IsCursorInRect(cx, cy, 20, 20)
+	u.btns[#u.btns + 1] = { id = "close", x = cx, y = cy, w = 20, h = 20 }
+	Render.FilledRect(Vec2(cx, cy), Vec2(cx + 20, cy + 20), upd_col_alpha(theme.btn_bg, (xhov and 0.95 or 0.55) * e), 5, Enum.DrawFlags.RoundCornersAll)
+	upd_center_text(R.font_icon, 12, "\u{f00d}", cx, cy, 20, 20, upd_col_alpha(xhov and theme.primary or theme.subtext, e))
+
+	local div_y = py + pad + header_h
+	Render.FilledRect(Vec2(px + pad, div_y), Vec2(px + w - pad, div_y + 1), Color(255, 255, 255, math.floor(16 * e)))
+
+	local body_top = div_y + 10
+	local body_bot = body_top + view_h
+	if (u.max_scroll or 0) > 0 and content_h > 0 then
+		local trk_x = px + w - 12
+		local trk_y0 = body_top + 2
+		local trk_h = math.max(24, view_h - 4)
+		local th_h = math.max(24, math.floor(trk_h * (view_h / content_h)))
+		local travel = math.max(1, trk_h - th_h)
+		if u.sb_drag then
+			if Input.IsKeyDown(Enum.ButtonCode.KEY_MOUSE1, true) then
+				local _, cur_my = Input.GetCursorPos()
+				local new_ty = H.clamp(cur_my - (u.sb_drag.grab or 0), trk_y0, trk_y0 + travel)
+				u.scroll = H.clamp(((new_ty - trk_y0) / travel) * u.max_scroll, 0, u.max_scroll)
+			else
+				u.sb_drag = nil
+			end
+		end
+		local th_y = trk_y0 + math.floor(travel * ((u.scroll or 0) / u.max_scroll))
+		u.sb_rect = {
+			x = trk_x - 8,
+			y = trk_y0 - 4,
+			w = 20,
+			h = trk_h + 8,
+			trk_x = trk_x,
+			trk_y0 = trk_y0,
+			trk_h = trk_h,
+			th_y = th_y,
+			th_h = th_h,
+			travel = travel,
+		}
+	else
+		u.sb_rect = nil
+		u.sb_drag = nil
+	end
+
+	local scroll_px = math.floor(u.scroll or 0)
+	local base_y = body_top - scroll_px
+	local vis_top = scroll_px - 24
+	local vis_bot = scroll_px + view_h + 24
+	local col_cur_bg = Color(ac.r, ac.g, ac.b, math.floor(38 * e))
+	local col_cur_fg = Color(ac.r, ac.g, ac.b, math.floor(240 * e))
+	local col_old_bg = Color(255, 255, 255, math.floor(16 * e))
+	local col_old_fg = Color(175, 182, 196, math.floor(225 * e))
+	local col_rule = Color(255, 255, 255, math.floor(14 * e))
+	local col_dot = Color(ac.r, ac.g, ac.b, math.floor(235 * e))
+	local col_txt = Color(224, 228, 236, math.floor(245 * e))
+	Render.PushClip(Vec2(px + pad, body_top), Vec2(px + w - pad, body_bot), false)
+	for s_i = 1, #wrapped_secs do
+		local sec = wrapped_secs[s_i]
+		if sec.y0 > vis_bot then break end
+		if sec.y1 >= vis_top then
+			if multi_ver then
+				local sy = base_y + sec.y0
+				if sy + 20 >= body_top and sy <= body_bot then
+					local vpw = sec.vpw
+					local is_cur_v = (s_i == 1)
+					Render.FilledRect(Vec2(px + pad, sy), Vec2(px + pad + vpw, sy + 18), is_cur_v and col_cur_bg or col_old_bg, 4, Enum.DrawFlags.RoundCornersAll)
+					Render.Text(R.font_b, 11, sec.ver, Vec2(px + pad + 6, sy + 2), is_cur_v and col_cur_fg or col_old_fg)
+					Render.FilledRect(Vec2(px + pad + vpw + 8, sy + 9), Vec2(px + w - pad - 10, sy + 10), col_rule)
+				end
+			end
+			local w_bullets = sec.bullets
+			for b_i = 1, #w_bullets do
+				local b = w_bullets[b_i]
+				if b.y0 > vis_bot then break end
+				if b.y1 >= vis_top then
+					local by = base_y + b.y0
+					Render.FilledCircle(Vec2(px + pad + 4, by + 8), 2.5, col_dot)
+					local lines = b.lines
+					for j = 1, #lines do
+						local ly = by + (j - 1) * 17
+						if ly + 17 >= body_top and ly <= body_bot then
+							Render.Text(R.font_n, 13, lines[j], Vec2(px + pad + 14, ly), col_txt)
+						end
+					end
+				end
+			end
+		end
+	end
+	Render.PopClip()
+
+	if u.sb_rect then
+		local sb = u.sb_rect
+		local sb_hov = (u.sb_drag ~= nil) or Input.IsCursorInRect(sb.x, sb.y, sb.w, sb.h)
+		Render.FilledRect(Vec2(sb.trk_x, sb.trk_y0), Vec2(sb.trk_x + 6, sb.trk_y0 + sb.trk_h), Color(255, 255, 255, math.floor((sb_hov and 28 or 18) * e)), 3, Enum.DrawFlags.RoundCornersAll)
+		Render.FilledRect(Vec2(sb.trk_x, sb.th_y), Vec2(sb.trk_x + 6, sb.th_y + sb.th_h), Color(ac.r, ac.g, ac.b, math.floor((sb_hov and 245 or 185) * e)), 3, Enum.DrawFlags.RoundCornersAll)
+	end
+
+	local y = body_bot
+	if is_dl then
+		Render.Text(R.font_n, 12, L("arp_upd_card_dl"), Vec2(px + pad, y), Color(180, 186, 198, math.floor(240 * e)))
+		local bar_y = y + 17
+		local bar_w = w - pad * 2
+		Render.FilledRect(Vec2(px + pad, bar_y), Vec2(px + pad + bar_w, bar_y + 4), Color(255, 255, 255, math.floor(20 * e)), 2, Enum.DrawFlags.RoundCornersAll)
+		local seg_w = math.floor(bar_w * 0.35)
+		local travel = bar_w - seg_w
+		local phase = (clk * 1.4) % 1
+		local sx = px + pad + math.floor(travel * phase)
+		Render.FilledRect(Vec2(sx, bar_y), Vec2(sx + seg_w, bar_y + 4), Color(ac.r, ac.g, ac.b, math.floor(235 * e)), 2, Enum.DrawFlags.RoundCornersAll)
+	elseif is_ready then
+		Render.Text(R.font_n, 12, L("arp_upd_card_ready"), Vec2(px + pad, y + 4), Color(94, 224, 140, math.floor(245 * e)))
+	end
+
+	local fy = py + h - pad - footer_h
+	local inner_w = w - pad * 2
+	if is_ready then
+		local bw1 = math.floor((inner_w - 8) * 0.6)
+		local bw2 = inner_w - 8 - bw1
+		H.upd_draw_btn("reload", px + pad, fy, bw1, footer_h, L("arp_upd_btn_reload"), "primary", e, ac)
+		H.upd_draw_btn("later", px + pad + bw1 + 8, fy, bw2, footer_h, L("arp_upd_btn_later"), "soft", e, ac)
+	elseif is_avail then
+		local gap = 6
+		local bw3 = math.floor((inner_w - gap * 2) * 0.30)
+		local bw2 = math.floor((inner_w - gap * 2) * 0.28)
+		local bw1 = inner_w - gap * 2 - bw2 - bw3
+		H.upd_draw_btn("update", px + pad, fy, bw1, footer_h, L("arp_upd_btn_update"), "primary", e, ac)
+		H.upd_draw_btn("later", px + pad + bw1 + gap, fy, bw2, footer_h, L("arp_upd_btn_later"), "soft", e, ac)
+		H.upd_draw_btn("skip", px + pad + bw1 + gap + bw2 + gap, fy, bw3, footer_h, L("arp_upd_btn_skip"), "ghost", e, ac)
+	else
+		H.upd_draw_btn("ok", px + pad, fy, inner_w, footer_h, L("arp_upd_btn_ok"), "soft", e, ac)
+	end
+end
+
+function H.upd_on_key(data)
+	local u = state.upd
+	if not u.card_open or not data then return true end
+	if data.key == Enum.ButtonCode.KEY_ESCAPE and data.event == Enum.EKeyEvent.EKeyEvent_KEY_DOWN then
+		u.card_open = false
+		u.sb_drag = nil
+		return false
+	end
+	local mx, my = Input.GetCursorPos()
+	local r = u.card_rect
+	local inside = r and mx >= r.x and mx <= r.x + r.w and my >= r.y and my <= r.y + r.h
+	local is_scroll_up = (data.event == Enum.EKeyEvent.EKeyEvent_SCROLL_UP)
+		or (data.key == Enum.ButtonCode.KEY_MWHEELUP and data.event == Enum.EKeyEvent.EKeyEvent_KEY_DOWN)
+	local is_scroll_down = (data.event == Enum.EKeyEvent.EKeyEvent_SCROLL_DOWN)
+		or (data.key == Enum.ButtonCode.KEY_MWHEELDOWN and data.event == Enum.EKeyEvent.EKeyEvent_KEY_DOWN)
+	if (is_scroll_up or is_scroll_down) and inside then
+		if (u.max_scroll or 0) > 0 then
+			local step = is_scroll_up and -42 or 42
+			u.scroll = H.clamp((u.scroll or 0) + step, 0, u.max_scroll)
+		end
+		return false
+	end
+	if data.event == Enum.EKeyEvent.EKeyEvent_KEY_DOWN and (u.max_scroll or 0) > 0 and (inside or not Heroes.GetLocal()) then
+		if data.key == Enum.ButtonCode.KEY_UP or data.key == Enum.ButtonCode.KEY_DOWN
+			or data.key == Enum.ButtonCode.KEY_PAGEUP or data.key == Enum.ButtonCode.KEY_PAGEDOWN
+		then
+			local kstep = (data.key == Enum.ButtonCode.KEY_UP) and -34
+				or (data.key == Enum.ButtonCode.KEY_DOWN) and 34
+				or (data.key == Enum.ButtonCode.KEY_PAGEUP) and -140
+				or 140
+			u.scroll = H.clamp((u.scroll or 0) + kstep, 0, u.max_scroll)
+			return false
+		end
+	end
+	if data.key ~= Enum.ButtonCode.KEY_MOUSE1 then return true end
+	if data.event == Enum.EKeyEvent.EKeyEvent_KEY_DOWN then
+		local sb = u.sb_rect
+		if sb and (u.max_scroll or 0) > 0 and mx >= sb.x and mx <= sb.x + sb.w and my >= sb.y and my <= sb.y + sb.h then
+			if my >= sb.th_y and my <= sb.th_y + sb.th_h then
+				u.sb_drag = { grab = my - sb.th_y }
+			else
+				local new_ty = H.clamp(my - sb.th_h * 0.5, sb.trk_y0, sb.trk_y0 + sb.travel)
+				u.scroll = H.clamp(((new_ty - sb.trk_y0) / sb.travel) * u.max_scroll, 0, u.max_scroll)
+				u.sb_drag = { grab = sb.th_h * 0.5 }
+			end
+			u.mouse_down = true
+			return false
+		end
+		if inside then
+			u.mouse_down = true
+			return false
+		end
+		return true
+	elseif data.event == Enum.EKeyEvent.EKeyEvent_KEY_UP then
+		if u.sb_drag then
+			u.sb_drag = nil
+			u.mouse_down = false
+			return false
+		end
+		if not u.mouse_down and not inside then return true end
+		u.mouse_down = false
+		if inside then
+			for i = 1, #u.btns do
+				local b = u.btns[i]
+				if mx >= b.x and mx <= b.x + b.w and my >= b.y and my <= b.y + b.h then
+					if b.id == "close" or b.id == "later" or b.id == "ok" then
+						u.card_open = false
+					elseif b.id == "skip" then
+						if u.latest then H.upd_kv_set("upd_skip_ver", u.latest) end
+						u.card_open = false
+					elseif b.id == "update" then
+						if u.latest then H.upd_install(u.latest, true) end
+					elseif b.id == "reload" then
+						if Engine and type(Engine.ReloadScriptSystem) == "function" then
+							Engine.ReloadScriptSystem()
+						end
+					end
+					break
+				end
+			end
+			return false
+		end
+	end
+	return true
+end
+
+if ui.upd_check then
+	ui.upd_check:SetCallback(function()
+		H.upd_check(true)
+	end)
+end
+if ui.upd_changelog then
+	ui.upd_changelog:SetCallback(function()
+		local u = state.upd
+		if u.card_open then
+			u.card_open = false
+			return
+		end
+		local mode = u.pending_reload and "ready" or ((u.st == "avail") and "avail" or "whatsnew")
+		H.upd_open_card(mode)
+		if mode == "avail" or mode == "ready" then
+			H.upd_fetch_changelog(u.latest, function(notes)
+				if notes then
+					u.remote_notes = notes
+					u.layout_cache = nil
+				end
+			end)
 		else
-			state.upd.status = "error"
-			state.upd.err = "io write failed"
+			H.upd_fetch_remote_history()
 		end
 	end)
 end
-
-ui.upd_check:SetCallback(function() H.upd_check(true) end)
-ui.upd_changelog:SetCallback(function() state.upd.changelog_open = not state.upd.changelog_open end)
+if ui.upd_reload then
+	ui.upd_reload:SetCallback(function()
+		if Engine and type(Engine.ReloadScriptSystem) == "function" then
+			Engine.ReloadScriptSystem()
+		end
+	end)
+end
 
 -- ============================================================================
 -- Draggable HUD Pill & World Indicator (Ultra-Light, Cached Font Metrics)
 -- ============================================================================
-function R.ensure_fonts()
-	if R.fonts_loaded then return end
-	R.f_bold = Render.LoadFont("MuseoSansEx", Enum.FontCreate.FONTFLAG_ANTIALIAS, 700)
-	R.f_reg = Render.LoadFont("MuseoSansEx", Enum.FontCreate.FONTFLAG_ANTIALIAS, 500)
-	R.f_small = Render.LoadFont("MuseoSansEx", Enum.FontCreate.FONTFLAG_ANTIALIAS, 500)
-	R.armlet_img = Render.LoadImage and Render.LoadImage(K.ICON_ARMLET) or nil
-	R.fonts_loaded = true
-end
 
 function R.text_size(font, sz, txt)
 	local k = tostring(sz) .. ":" .. txt
@@ -2065,67 +3381,33 @@ function R.draw_world_tag(me, now)
 	Render.Text(R.f_bold, 12, txt, Vec2(px, py), col)
 end
 
-function R.draw_update_card(scr)
-	R.upd_btns = {}
-	if not state.upd.card_open and not state.upd.changelog_open then return end
-
-	local w, h = 360, 210
-	local x = math.floor((scr.x - w) * 0.5)
-	local y = math.floor(scr.y * 0.16)
-	Render.FilledRect(Vec2(x, y), Vec2(x + w, y + h), Color(16, 19, 27, 242), 12)
-	Render.Rect(Vec2(x, y), Vec2(x + w, y + h), Color(255, 105, 90, 180), 12, Enum.DrawFlags.None, 1.5)
-
-	local title = state.upd.changelog_open and (L("arp_upd_changelog") .. " — " .. K.VERSION)
-		or (L("arp_ui_upd_title") .. " (" .. tostring(state.upd.remote_ver or K.VERSION) .. ")")
-	Render.Text(R.f_bold, 15, title, Vec2(x + 16, y + 14), Color(255, 125, 105, 255))
-
-	local lang = loc.GetLanguage()
-	local lines = state.upd.changelog_open and (K.CHANGELOG[lang] or K.CHANGELOG.en)
-		or (state.upd.remote_changelog or K.CHANGELOG[lang] or K.CHANGELOG.en)
-	local cy = y + 44
-	for i = 1, math.min(3, #lines) do
-		local t = "• " .. tostring(lines[i]):sub(1, 92)
-		Render.Text(R.f_reg, 12, t, Vec2(x + 16, cy), Color(225, 232, 245, 240))
-		cy = cy + 20
-	end
-
-	local status_str = ""
-	if state.upd.status == "installed" then status_str = L("arp_ui_upd_installed")
-	elseif state.upd.status == "error" then status_str = L("arp_ui_upd_err") .. ": " .. tostring(state.upd.err)
-	elseif state.upd.status == "checking" then status_str = L("arp_ui_upd_checking") end
-	if status_str ~= "" then
-		Render.Text(R.f_bold, 12, status_str, Vec2(x + 16, y + h - 66), Color(120, 235, 150, 255))
-	end
-
-	local by = y + h - 42
-	if state.upd.card_open and state.upd.status == "available" then
-		local b1 = { x = x + 16, y = by, w = 130, h = 28, act = "install" }
-		local b2 = { x = x + 158, y = by, w = 100, h = 28, act = "close" }
-		Render.FilledRect(Vec2(b1.x, b1.y), Vec2(b1.x + b1.w, b1.y + b1.h), Color(235, 85, 75, 235), 7)
-		Render.Text(R.f_bold, 12, L("arp_ui_upd_btn_install"), Vec2(b1.x + 28, b1.y + 7), Color(255, 255, 255, 255))
-		Render.FilledRect(Vec2(b2.x, b2.y), Vec2(b2.x + b2.w, b2.y + b2.h), Color(45, 52, 68, 220), 7)
-		Render.Text(R.f_bold, 12, L("arp_ui_upd_btn_later"), Vec2(b2.x + 26, b2.y + 7), Color(220, 228, 242, 255))
-		R.upd_btns = { b1, b2 }
-	else
-		local b1 = { x = x + w - 116, y = by, w = 100, h = 28, act = "close" }
-		Render.FilledRect(Vec2(b1.x, b1.y), Vec2(b1.x + b1.w, b1.y + b1.h), Color(45, 52, 68, 220), 7)
-		Render.Text(R.f_bold, 12, L("arp_ui_upd_btn_close"), Vec2(b1.x + 24, b1.y + 7), Color(220, 228, 242, 255))
-		R.upd_btns = { b1 }
-	end
-end
-
 -- ============================================================================
 -- Umbrella Script Callbacks
 -- ============================================================================
 local script = {}
 
+function script.OnScriptsLoaded()
+	H.upd_dedup_on_load()
+	H.upd_refresh_ui()
+	H.dbg("Loaded Armlet Pro " .. K.VERSION)
+end
+
+function script.OnUpdateEx()
+	H.upd_tick()
+end
+
+function script.OnFrame()
+	H.upd_tick()
+	H.upd_draw_card()
+end
+
+function script.OnThemeUpdate()
+	R.theme = nil
+	R.theme_at = 0
+end
+
 function script.OnUpdate()
 	local now = H.now()
-
-	-- Periodic background update check (in menu or every 5 min)
-	if ui.upd_mode:Get() ~= 2 and (now - state.upd.last_check_at) >= K.UPD_CHECK_SEC then
-		H.upd_check(false)
-	end
 
 	if not ui.enable:Get() then return end
 	if not Engine.IsInGame() then return end
@@ -2149,7 +3431,6 @@ function script.OnUpdate()
 		state.projs = {}
 		state.cast_threats = {}
 		state.last_hp = nil
-		state.manual_pending_until = 0
 		return
 	end
 
@@ -2165,38 +3446,21 @@ function script.OnUpdate()
 end
 
 function script.OnDraw()
-	local scr = Render.ScreenSize()
-	R.ensure_fonts()
-	R.draw_update_card(scr)
-
 	if not ui.enable:Get() or not Engine.IsInGame() then return end
 	local me = Heroes.GetLocal()
 	if not me or not Entity.IsAlive(me) then return end
 	local armlet = H.get_armlet(me)
 	if not armlet then return end
 
+	R.ensure_fonts()
+	local scr = Render.ScreenSize()
 	local now = H.now()
 	R.draw_hud_pill(me, armlet, scr, now)
 	R.draw_world_tag(me, now)
 end
 
 function script.OnKeyEvent(data)
-	if not data or data.key ~= Enum.ButtonCode.KEY_MOUSE1 then return true end
-	if data.event == Enum.EKeyEvent.EKeyEvent_KEY_DOWN and #R.upd_btns > 0 then
-		local mx, my = Input.GetCursorPos()
-		for i = 1, #R.upd_btns do
-			local b = R.upd_btns[i]
-			if mx >= b.x and mx <= (b.x + b.w) and my >= b.y and my <= (b.y + b.h) then
-				if b.act == "install" then
-					H.upd_install()
-				else
-					state.upd.card_open = false
-					state.upd.changelog_open = false
-				end
-				return false
-			end
-		end
-	end
+	if H.upd_on_key(data) == false then return false end
 	return true
 end
 

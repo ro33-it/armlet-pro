@@ -1,3 +1,23 @@
+[v1.0.2]
+ru:
+- Полностью автоматический абуз как в стандартном Armlet Abuse (убрана ручная клавиша, абуз работает всегда сам без лишних кнопок!)
+- Исправлен дедлок мили-замахов и DoT/снарядов в H.is_safe_toggle_window — скрипт больше не залипает и стабильно переключает при HP <= порога (против героев, крипов, нейтралов, вышек, Рошана и самодрейна)
+- Точный 1-тик пайплайн (K.TICK_SEC = 0.030 -> ровно 33.3мс вместо 2 тиков), активная защита от смертельных мили-ударов и авто-ВЫКЛ по умолчанию выключен
+en:
+- Always-on automatic Armlet Abuse just like built-in Armlet Abuse (removed manual hotkey; always abuses automatically!)
+- Fixed melee swing deadlock & strict DoT/projectile stalls in H.is_safe_toggle_window — reliably toggles whenever HP <= threshold (vs heroes, creeps, neutrals, towers, Roshan & self-drain)
+- Exact 1-tick pipeline timing (K.TICK_SEC = 0.030 -> 33.3ms instead of 2 ticks), active lethal-melee toggle guard & Auto-OFF defaulted to false
+
+[v1.0.1]
+ru:
+- Исправлен заголовок и иконка Armlet Pro в меню Umbrella (использован :Image вместо :Icon для текстуры)
+- Исправлены названия вкладок меню («Main Settings», «Panel Settings», «Additional Settings» с корректной авто-локализацией Umbrella)
+- Полностью портирована система автообновления из Puck Pro / Invoker Pro: проверка и установка в главном меню (OnFrame/OnUpdateEx), живой статус и список версий, атомарная запись с бэкапом и валидацией Lua, удаление дубликатов, Reload Script System и скроллящаяся карточка обновлений
+en:
+- Fixed Armlet Pro menu title & icon rendering (:Image instead of :Icon for item texture)
+- Fixed tab names using Umbrella built-in localized tabs (Main Settings, Panel Settings, Additional Settings)
+- Ported full Puck Pro / Invoker Pro GitHub updater: main-menu checks via OnFrame/OnUpdateEx, live status label & version history, atomic backup write + Lua syntax validation, duplicate cleaner, Engine.ReloadScriptSystem(), and theme-matched scrollable changelog card
+
 [v1.0.0]
 ru:
 - Релиз Armlet Pro v1.0.0: пайплайн-переключение за 1 тик (33мс независимо от пинга), динамический авто-порог HP с расчётом реального урона через броню/резист, синхронизация с тиками DoT (Venomancer, Radiance, Rot, Viper и др.), умный тайминг вышек и снарядов (переключение сразу ПОСЛЕ несмертельного хита или ДО смертельного), защита от AA Ice Blast и Axe Culling Blade, режим Huskar, авто-ВКЛ в бою / авто-ВЫКЛ вне боя и перетаскиваемая HUD-плашка
