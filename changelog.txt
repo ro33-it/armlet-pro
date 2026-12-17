@@ -1,3 +1,15 @@
+[v1.0.4]
+ru:
+- Починен настоящий абуз Армлета: исправлена гонка 1 тика (`TICK_SEC = 0.038` + обязательный тик сервера через `PrepareUnitOrders`) и зацикливание на 510 HP — Армлет больше не мигает быстро ВКЛ/ВЫКЛ, а стабильно сбрасывается и поднимает HP на +550
+- Переработан «Автоматический расчёт»: убраны лишние ползунки настройки расчёта (скрипт сам выбирает все параметры и порог 1v1–5v1), а ручной «Порог здоровья» блокируется пока включён авто-расчёт и работает только когда он выключен
+- Починена HUD-плашка статуса: надёжный шрифт Inter + динамическая ширина под любой текст и порог HP (надписи больше не пропадают при включённом Армлете)
+- Предупреждение о встроенном Armlet Abuse в Umbrella перенесено из HUD-плашки в крупную красную надпись по центру экрана
+en:
+- Fixed rapid ON/OFF toggling bug: fixed same-tick collision (`TICK_SEC = 0.038` + server tick guard via `PrepareUnitOrders`) and eliminated infinite 510 HP loop — cleanly toggles OFF->ON for +550 HP
+- Clean Automatic Calculation: removed manual calculation tuning sliders (computes all scan parameters and 1v1-5v1 threshold automatically); Manual HP Threshold is disabled when Auto is ON and used strictly when Auto is OFF
+- Fixed Status HUD Pill: uses reliable Inter font + dynamic width sizing so labels never clip or vanish when Armlet is ON
+- Moved Built-in Armlet Abuse warning out of the HUD pill into a large bold red banner centered on screen
+
 [v1.0.3]
 ru:
 - Максимально быстрый абуз Армлета: прямой Ability.Toggle(fast=true) + точный 1-тик пайплайн по os.clock() без лишних задержек перед КД

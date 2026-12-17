@@ -1,7 +1,7 @@
--- Armlet Pro v1.0.3 for Umbrella API v2.0
+-- Armlet Pro v1.0.4 for Umbrella API v2.0
 -- Menu path: Miscellaneous -> In Game -> Armlet Pro
--- Frame-0 Pipelined Armlet Abuse, 5v1 Max-Survival Auto-Threshold (Spells/Crits/APS/Armor/Res),
--- Heal & Shield Abuse Bridging, Pre-Illusion Armlet Enable, Blade Mail Attack Cancel & Combat Auto-ON/OFF
+-- Frame-0 Pipelined Armlet Abuse, True Auto vs Manual HP Threshold (1v1-5v1),
+-- Heal & Shield Abuse Bridging, Pre-Illusion Armlet Enable, Blade Mail Cancel, Big Center Conflict Warning & Fixed HUD
 
 local qLocalization = (function()
 	local lib = {}
@@ -297,18 +297,9 @@ local loc = qLocalization.new({
 		arp_cancel_attack_bm_tip = "Cancels your attack immediately when hitting active Blade Mail / Spiked Carapace or when your own reflected hit would kill you during Armlet toggle.",
 
 		arp_hp_thr = "HP Threshold",
-		arp_hp_thr_tip = "Base HP threshold (exact threshold in manual mode, and minimum safety floor when Auto Calculation is ON).",
+		arp_hp_thr_tip = "Manual HP threshold used when Automatic Calculation is OFF (disabled when Automatic Calculation is ON).",
 		arp_auto_thr = "Automatic Calculation",
-		arp_auto_thr_tip = "Automatically calculates optimal HP threshold from nearby enemy count (up to 5 heroes!), all ready spells, crits, attack speed, towers, illusions & creeps using your base HP Threshold as floor.",
-		arp_gear_calc = "Calculation Settings",
-		arp_max_thr = "Max Auto Threshold",
-		arp_max_thr_tip = "Upper cap for automatic HP threshold calculation (default 1100 HP for 5v1 survival).",
-		arp_margin = "Safety Margin (+HP)",
-		arp_margin_tip = "Extra HP buffer added on top of predicted burst damage.",
-		arp_radius = "Threat Scan Radius",
-		arp_radius_tip = "Radius around your hero to scan enemy heroes, towers, illusions and creeps.",
-		arp_hold_time = "Threshold Decay Delay (ms)",
-		arp_hold_time_tip = "How long danger must stay low before the dynamic threshold lowers smoothly.",
+		arp_auto_thr_tip = "Fully automatic threshold & scan calculation (disables manual HP Threshold): adapts from 1v1 to 5v1 using enemy count, active attacks, ready spells, Dagon, crits, APS, DoTs, ping, Axe & Huskar.",
 
 		arp_auto_on_atk = "Auto-ON When Attacking Heroes",
 		arp_auto_on_atk_tip = "Automatically turns Armlet ON when you start attacking an enemy hero (free +75 DMG / +25 AS / +25 STR).",
@@ -330,7 +321,7 @@ local loc = qLocalization.new({
 		arp_allow_channel = "Toggle During Channel / TP",
 		arp_allow_channel_tip = "Armlet toggle does NOT cancel TP or channeling in Dota 2 — keep ON to survive lethal damage while teleporting!",
 		arp_disable_builtin = "Warn if Built-in Armlet Abuse is ON",
-		arp_disable_builtin_tip = "Shows a warning on HUD if Umbrella's built-in Armlet Abuse is also active (both enabled causes double-toggles!).",
+		arp_disable_builtin_tip = "Shows a big red warning in the center of the screen if Umbrella's built-in Armlet Abuse is active (prevents double-toggles).",
 
 		arp_hud_enable = "Show Status HUD Pill",
 		arp_hud_enable_tip = "Draggable compact status pill showing Armlet state, live HP threshold, survival chance & top threats.",
@@ -348,7 +339,7 @@ local loc = qLocalization.new({
 		arp_upd_m_ask = "Ask me",
 		arp_upd_m_auto = "Auto",
 		arp_upd_m_off = "Off",
-		arp_upd_status_lbl = "v1.0.3",
+		arp_upd_status_lbl = "v1.0.4",
 		arp_upd_check = "Check / Update",
 		arp_upd_check_tip = "Check GitHub for a newer version and open the update card if available.",
 		arp_upd_changelog = "What's New",
@@ -392,7 +383,8 @@ local loc = qLocalization.new({
 		arp_ui_surv = "SAFE",
 		arp_ui_dot = "DoT",
 		arp_ui_proj = "PROJ",
-		arp_ui_builtin_warn = "Disable built-in Armlet Abuse!",
+		arp_ui_builtin_warn = "DISABLE BUILT-IN ARMLET ABUSE IN UMBRELLA!",
+		arp_ui_builtin_warn_sub = "Miscellaneous -> In Game -> Armlet Abuse",
 		arp_ui_toggled = "ARMLET TOGGLED",
 	},
 	ru = {
@@ -425,18 +417,9 @@ local loc = qLocalization.new({
 		arp_cancel_attack_bm_tip = "Отменяет атаку при необходимости (активный Blade Mail / Spiked Carapace у врага или опасность убить себя ответным уроном при абузе на 1 HP).",
 
 		arp_hp_thr = "Порог здоровья",
-		arp_hp_thr_tip = "Базовый порог HP (точный порог при ручном режиме и нижняя граница при включённом авто-расчёте).",
+		arp_hp_thr_tip = "Ручной порог HP, который используется при выключенном автоматическом расчёте (блокируется, когда Автоматический расчёт включён).",
 		arp_auto_thr = "Автоматический расчёт",
-		arp_auto_thr_tip = "Сам рассчитывает нужный порог HP (вплоть до фокуса 5 героев!): учитывает количество врагов, все готовые спеллы, криты, скорость атаки, вышки и иллюзии, опираясь на твой Порог здоровья.",
-		arp_gear_calc = "Параметры авто-расчёта",
-		arp_max_thr = "Макс. авто-порог HP",
-		arp_max_thr_tip = "Верхний предел автоматического порога HP (по умолчанию 1100 HP для выживания 1v5).",
-		arp_margin = "Запас безопасности (+HP)",
-		arp_margin_tip = "Дополнительный запас HP поверх рассчитанного урона врагов.",
-		arp_radius = "Радиус сканирования угроз",
-		arp_radius_tip = "Радиус поиска вражеских героев, вышек, иллюзий и крипов вокруг героя.",
-		arp_hold_time = "Задержка снижения порога (мс)",
-		arp_hold_time_tip = "Сколько угроза должна быть ниже, прежде чем порог плавно снизится.",
+		arp_auto_thr_tip = "Сам полностью рассчитывает порог и параметры абуза (отключает ручной «Порог здоровья»): учитывает число врагов 1v1–1v5, активные атаки, готовые спеллы, Dagon, криты, скорость атаки, DoT, пинг, Axe и Huskar.",
 
 		arp_auto_on_atk = "Авто-ВКЛ при атаке героев",
 		arp_auto_on_atk_tip = "Автоматически включает Армлет при атаке вражеского героя (бесплатные +75 урона / +25 AS / +25 силы).",
@@ -458,7 +441,7 @@ local loc = qLocalization.new({
 		arp_allow_channel = "Переключать во время TP / ченнелинга",
 		arp_allow_channel_tip = "Переключение Армлета в Dota 2 НЕ сбивает TP и ченнелинг — оставьте включённым, чтобы выживать на TP!",
 		arp_disable_builtin = "Предупреждать о встроенном Armlet Abuse",
-		arp_disable_builtin_tip = "Показывает предупреждение на плашке, если включён встроенный Armlet Abuse в Umbrella (вместе они будут конфликтовать!).",
+		arp_disable_builtin_tip = "Пишет большое красное предупреждение по центру экрана, если в Umbrella включён встроенный Armlet Abuse.",
 
 		arp_hud_enable = "Показывать HUD-плашку статуса",
 		arp_hud_enable_tip = "Перетаскиваемая мышью компактная плашка: статус Армлета, порог HP, шанс выжить и главные угрозы.",
@@ -476,7 +459,7 @@ local loc = qLocalization.new({
 		arp_upd_m_ask = "Спрашивать",
 		arp_upd_m_auto = "Авто",
 		arp_upd_m_off = "Выкл",
-		arp_upd_status_lbl = "v1.0.3",
+		arp_upd_status_lbl = "v1.0.4",
 		arp_upd_check = "Проверить / Обновить",
 		arp_upd_check_tip = "Проверить новую версию на GitHub и открыть карточку обновления.",
 		arp_upd_changelog = "Что нового",
@@ -520,7 +503,8 @@ local loc = qLocalization.new({
 		arp_ui_surv = "ШАНС",
 		arp_ui_dot = "DoT",
 		arp_ui_proj = "СНАРЯД",
-		arp_ui_builtin_warn = "Выключите встроенный Armlet Abuse!",
+		arp_ui_builtin_warn = "ВЫКЛЮЧИТЕ ВСТРОЕННЫЙ ARMLET ABUSE В UMBRELLA!",
+		arp_ui_builtin_warn_sub = "Miscellaneous -> In Game -> Armlet Abuse",
 		arp_ui_toggled = "АРМЛЕТ ПЕРЕКЛЮЧЁН",
 	},
 })
@@ -534,7 +518,7 @@ local L = loc.Get
 local K = {
 	ORDER_ID = "armlet_pro_toggle",
 	DB_KEY = "armlet_pro",
-	VERSION = "v1.0.3",
+	VERSION = "v1.0.4",
 	UPD_HEAD_API = "https://api.github.com/repos/ro33-it/armlet-pro/git/ref/heads/main",
 	UPD_MIRRORS = {
 		{ name = "GitHub Raw", base = "https://raw.githubusercontent.com/ro33-it/armlet-pro/", bust = true },
@@ -548,19 +532,34 @@ local K = {
 	UPD_CHECK_SEC = 300,
 	CHANGELOG = {
 		ru = {
-			"Переработан движок абуза (Ability.Toggle + os.clock 1-тик 33мс без лишних задержек): максимальная скорость переключения для выживания даже против 5 героев!",
-			"В блоке «Порог HP и расчёт урона» оставлены 2 главные настройки — «Порог здоровья» и «Автоматический расчёт»: скрипт сам считает число врагов (1–5), все их готовые спеллы, Dagon, криты, скорость атаки, иллюзии и вышки, выставляя точный 5v1 порог от твоей базы",
-			"Добавлены «Использовать хил для абуза» (10 предметов), «Использовать щит для абуза» (6 предметов), «Включение перед использованием» (Manta, Bottle-иллюзия и 5 скиллов иллюзий) и «Отмена атаки для абуза при необходимости» (против Blade Mail / Carapace)",
-			"Полностью починены «Бой и умное включение»: мгновенное Авто-ВКЛ при клике атаки/замахе/анимации по героям, Рошану и вышкам + надёжный Авто-ВЫКЛ вне боя",
+			"Починен абуз Армлета: исправлена гонка тиков (TICK_SEC = 0.038 + проверка тика сервера) и зацикливание на 510 HP — теперь Армлет реально сбрасывается и восстанавливает +550 HP вместо быстрого мигания ВКЛ/ВЫКЛ",
+			"Переработан «Автоматический расчёт»: убраны ручные ползунки расчёта (скрипт сам выбирает все параметры и порог HP 1v1–5v1), а ручной «Порог здоровья» блокируется при включённом Авто-расчёте и используется только при его выключении",
+			"Полностью починена HUD-плашка: стабильный шрифт Inter, динамическая ширина под длинный текст и надёжное отображение всех надписей при включённом Армлете",
+			"Предупреждение о включённом встроенном Armlet Abuse вынесено из HUD-плашки в крупную красную надпись по центру экрана",
 		},
 		en = {
-			"Upgraded core Armlet toggling engine (Ability.Toggle + os.clock 33ms 1-tick pipeline): maximum toggle reliability even against 5-man focus!",
-			"Streamlined Threshold group into 2 main controls — HP Threshold & Automatic Calculation: computes full 1v5 enemy count, every ready spell, Dagon, crits, attack speed, illusions & towers using your HP Threshold as base floor",
-			"Added Heal to Abuse (10 items), Shield to Abuse (6 items), Auto Enable Before Use (Manta, Illusion Bottle & 5 illusion spells), and Cancel Attack to Abuse (Blade Mail / Spiked Carapace protection)",
-			"Fixed Combat & Smart Toggle: instant Auto-ON on attack orders, animations, and swings vs heroes, Roshan & towers + reliable out-of-combat Auto-OFF",
+			"Fixed rapid ON/OFF toggling: separated 38ms + server-tick pipeline cleanly (`PrepareUnitOrders`) and eliminated infinite 510 HP re-toggle loop — properly abuses down to 1 HP and recovers +550 HP",
+			"Streamlined Automatic Calculation: removed manual calculation sliders (all parameters & 1v1-5v1 threshold are computed automatically), and Manual HP Threshold is disabled when Auto is ON",
+			"Fixed Status HUD Pill: switched to reliable Inter fonts & dynamic width calculation so labels never clip or vanish when Armlet is ON",
+			"Moved built-in Armlet Abuse conflict warning from the HUD pill to a large bold red banner in the center of the screen",
 		},
 	},
 	CHANGELOG_HISTORY = {
+		{
+			ver = "v1.0.4",
+			ru = {
+				"Починен настоящий абуз Армлета (исправлена гонка 1 тика и зацикливание 510 HP, переключение через стабильный PrepareUnitOrders)",
+				"Чистый Авто-расчёт без лишних настроек (сам выбирает порог и параметры; блокирует ручной «Порог здоровья» пока активен)",
+				"Починена HUD-плашка при включённом Армлете (динамическая ширина + шрифт Inter)",
+				"Большая красная надпись предупреждения о встроенном Armlet Abuse по центру экрана",
+			},
+			en = {
+				"Fixed rapid ON/OFF toggling loop & tick-race (clean 38ms + server-tick separation via PrepareUnitOrders)",
+				"Pure Automatic Calculation without tuning sliders (computes everything itself; disables Manual HP Threshold while active)",
+				"Fixed Status HUD Pill labels vanishing/clipping when Armlet is ON",
+				"Added large red center-screen warning when built-in Armlet Abuse is enabled",
+			},
+		},
 		{
 			ver = "v1.0.3",
 			ru = {
@@ -616,7 +615,7 @@ local K = {
 	ITEM_NAME = "item_armlet",
 	MOD_ARMLET = "modifier_item_armlet_unholy_strength",
 	ICON_ARMLET = "panorama/images/items/armlet_png.vtex_c",
-	TICK_SEC = 0.030, -- 1 Dota 2 server tick (30Hz = 33.33ms)
+	TICK_SEC = 0.038, -- > 1 Dota 2 server tick (33.33ms) so OFF and ON never collapse into one tick
 	RAMP_TIME = 0.60,
 	ABUSE_RECOVER = 0.60,
 	DMG_KEYS = {
@@ -936,29 +935,13 @@ do
 	ui.cancel_attack_bm = g_core:Switch("arp_cancel_attack_bm", true, "panorama/images/items/blade_mail_png.vtex_c")
 	ui.cancel_attack_bm:ToolTip("arp_cancel_attack_bm_tip")
 
-	-- Threshold group: strictly 2 main controls (HP Threshold + Automatic Calculation + calc gear!)
-	ui.hp_thr = g_thr:Slider("arp_hp_thr", 100, 1500, 300, "%d HP")
+	-- Threshold group: strictly 2 main controls (HP Threshold locked in Auto mode + pure Automatic Calculation)
+	ui.hp_thr = g_thr:Slider("arp_hp_thr", 100, 1500, 280, "%d HP")
 	ui.hp_thr:Icon("\u{f004}")
 	ui.hp_thr:ToolTip("arp_hp_thr_tip")
 
 	ui.auto_thr = g_thr:Switch("arp_auto_thr", true, "\u{f201}")
 	ui.auto_thr:ToolTip("arp_auto_thr_tip")
-	local g_calc = ui.auto_thr:Gear("arp_gear_calc")
-	ui.max_thr = g_calc:Slider("arp_max_thr", 350, 1800, 1100, "%d HP")
-	ui.max_thr:Icon("\u{f21e}")
-	ui.max_thr:ToolTip("arp_max_thr_tip")
-
-	ui.margin = g_calc:Slider("arp_margin", 20, 300, 85, "+%d HP")
-	ui.margin:Icon("\u{f3ed}")
-	ui.margin:ToolTip("arp_margin_tip")
-
-	ui.radius = g_calc:Slider("arp_radius", 600, 1500, 1100, "%du")
-	ui.radius:Icon("\u{f002}")
-	ui.radius:ToolTip("arp_radius_tip")
-
-	ui.hold_ms = g_calc:Slider("arp_hold_time", 400, 3000, 1400, "%d ms")
-	ui.hold_ms:Icon("\u{f017}")
-	ui.hold_ms:ToolTip("arp_hold_time_tip")
 
 	ui.auto_on_atk = g_combat:Switch("arp_auto_on_atk", true, "\u{f6de}")
 	ui.auto_on_atk:ToolTip("arp_auto_on_atk_tip")
@@ -1046,12 +1029,8 @@ do
 		ui.abuse_shields:Disabled(not on)
 		ui.enable_before_use:Disabled(not on)
 		ui.cancel_attack_bm:Disabled(not on)
-		ui.hp_thr:Disabled(not on)
+		ui.hp_thr:Disabled((not on) or auto_t)
 		ui.auto_thr:Disabled(not on)
-		ui.max_thr:Disabled(not auto_t)
-		ui.margin:Disabled(not auto_t)
-		ui.radius:Disabled(not auto_t)
-		ui.hold_ms:Disabled(not auto_t)
 		ui.auto_on_atk:Disabled(not on)
 		ui.auto_on_obj:Disabled(not on)
 		ui.auto_off_safe:Disabled(not on)
@@ -1128,7 +1107,9 @@ local state = {
 
 	-- Dynamic threshold & HUD telemetry
 	dyn_thr = 220,
+	protect_thr = 320,
 	peak_thr = 220,
+	peak_protect = 320,
 	peak_thr_at = 0,
 	survival_pct = 99,
 	top_threats = {},
@@ -1328,28 +1309,30 @@ end
 
 function H.send_armlet_toggle(me, armlet)
 	if not me or not armlet then return false end
+	local pl = Players.GetLocal()
+	if pl then
+		Player.PrepareUnitOrders(
+			pl,
+			Enum.UnitOrder.DOTA_UNIT_ORDER_CAST_TOGGLE,
+			nil,
+			Vector(0, 0, 0),
+			armlet,
+			Enum.PlayerOrderIssuer.DOTA_ORDER_ISSUER_PASSED_UNIT_ONLY,
+			me,
+			false,
+			false,
+			false,
+			true,
+			K.ORDER_ID,
+			false
+		)
+		return true
+	end
 	if Ability and type(Ability.Toggle) == "function" then
 		Ability.Toggle(armlet, false, false, true, K.ORDER_ID)
 		return true
 	end
-	local pl = Players.GetLocal()
-	if not pl then return false end
-	Player.PrepareUnitOrders(
-		pl,
-		Enum.UnitOrder.DOTA_UNIT_ORDER_CAST_TOGGLE,
-		nil,
-		Vector(0, 0, 0),
-		armlet,
-		Enum.PlayerOrderIssuer.DOTA_ORDER_ISSUER_PASSED_UNIT_ONLY,
-		me,
-		false,
-		false,
-		false,
-		true,
-		K.ORDER_ID,
-		false
-	)
-	return true
+	return false
 end
 
 function H.issue_stop_attack(me, now)
@@ -1631,7 +1614,7 @@ function H.scan_threats(me, now, force_scan)
 	local mp = Entity.GetAbsOrigin(me)
 	if not mp then return false, 0, math.huge, false end
 
-	local scan_r = ui.radius:Get() or 1100
+	local scan_r = 1100
 	local ping = H.ping()
 	local ping_out = (NetChannel and NetChannel.GetLatency and NetChannel.GetLatency(Enum.Flow.FLOW_OUTGOING)) or (ping * 0.5)
 	local ping_in = (NetChannel and NetChannel.GetLatency and NetChannel.GetLatency(Enum.Flow.FLOW_INCOMING)) or (ping * 0.5)
@@ -1643,6 +1626,7 @@ function H.scan_threats(me, now, force_scan)
 	local mag_m = H.magic_mult(me)
 	local threats = {}
 	local total_burst = 0
+	local immediate_burst = 0
 	local max_single = 0
 	local axe_floor = 0
 	local melee_incoming_dmg = 0
@@ -1843,23 +1827,40 @@ function H.scan_threats(me, now, force_scan)
 
 							local spell_combo = best_spell1 + (best_spell2 * 0.55)
 							local unit_threat = 0
+							local unit_imm = 0
 							if is_hero and not is_illu then
-								local multi_hits = math.max(1.0, math.min(2.6, aps * (toggle_win + 0.38)))
+								local multi_hits = math.max(1.0, math.min(2.6, aps * (toggle_win + 0.35)))
 								local atk_threat = can_hit_soon and (burst_atk * (attacking_me and multi_hits or (multi_hits * 0.72))) or 0
 								unit_threat = atk_threat + (spell_combo * (attacking_me and 0.90 or 0.72))
+								-- Immediate toggle-gap threat: active swings, close range threats, ready close spells
+								local imm_atk = attacking_me and burst_atk or ((d <= atk_r + 120) and (phys_hit * 0.60) or 0)
+								local imm_spell = (d <= 650 and H.is_facing_pos(u, mp, 0.40)) and (best_spell1 * 0.32) or 0
+								unit_imm = imm_atk + imm_spell
 							elseif is_tower or is_rosh then
-								if can_hit_soon or d <= 860 then unit_threat = phys_hit * 1.20 end
+								if can_hit_soon or d <= 860 then
+									unit_threat = phys_hit * 1.20
+									if NPC.IsAttacking(u) or d <= 720 then
+										unit_imm = phys_hit
+									end
+								end
 							elseif is_illu then
-								if can_hit_soon then unit_threat = phys_hit * math.max(1.0, aps * 0.55) end
+								if can_hit_soon then
+									unit_threat = phys_hit * math.max(1.0, aps * 0.55)
+									if attacking_me or d <= atk_r + 60 then
+										unit_imm = phys_hit * 0.75
+									end
+								end
 							else
 								if attacking_me or d <= 260 then
 									unit_threat = phys_hit * 0.80
+									if attacking_me then unit_imm = phys_hit * 0.80 end
 								end
 							end
 
 							if unit_threat >= 18 then
 								local contrib = attacking_me and unit_threat or (unit_threat * ((is_hero or is_tower or is_rosh) and 0.78 or 0.55))
 								total_burst = total_burst + contrib
+								immediate_burst = immediate_burst + unit_imm
 								if unit_threat > max_single then max_single = unit_threat end
 								if is_hero or is_tower or is_rosh then
 									local label = is_tower and "Tower" or (is_rosh and "Roshan" or (NPC.GetUnitName(u) or "Hero"):gsub("^npc_dota_hero_", ""))
@@ -1909,41 +1910,58 @@ function H.scan_threats(me, now, force_scan)
 	state.last_total_burst = total_burst
 	state.last_max_single = max_single
 
-	-- 4. Compute Dynamic 1v1-5v1 Auto-Threshold from user's configured HP threshold!
-	local base_t = ui.hp_thr:Get() or 300
-	if ui.huskar_mode:Get() and NPC.GetUnitName(me) == "npc_dota_hero_huskar" then
-		base_t = math.max(120, base_t - 70)
-	end
-	local max_t = math.max(base_t, ui.max_thr:Get() or 1100)
-	local margin = ui.margin:Get() or 85
-
+	-- 4. Compute Threshold:
+	--    Auto Calculation ON -> 100% automatic (ignores manual slider; computes toggle threshold + 5v1 protect threshold)
+	--    Auto Calculation OFF -> uses strictly manual ui.hp_thr slider!
+	local is_huskar = ui.huskar_mode:Get() and NPC.GetUnitName(me) == "npc_dota_hero_huskar"
 	local raw_thr
+	local raw_protect
+
 	if ui.auto_thr:Get() then
-		local dot_pad = state.dot_active and (35 + state.dot_count * 28) or 0
-		local ping_pad = math.floor(ping * 360)
+		local auto_floor = is_huskar and 120 or 165
+		local auto_cap = is_huskar and 465 or 485
+		local dot_pad = state.dot_active and (30 + state.dot_count * 22) or 0
+		local ping_pad = math.floor(ping * 280)
+		local focus_bonus = (hero_cnt >= 4 and 110) or (hero_cnt >= 3 and 75) or (hero_cnt >= 2 and 40) or 0
+		local toggle_calc = math.floor(auto_floor + (immediate_burst * 0.65) + focus_bonus + dot_pad + ping_pad + 0.5)
+		if axe_floor > 0 then
+			toggle_calc = math.max(toggle_calc, math.floor(axe_floor))
+			auto_cap = math.max(auto_cap, 515)
+		end
+		raw_thr = H.clamp(toggle_calc, auto_floor, auto_cap)
+
 		local multi_mult = (hero_cnt >= 4 and 1.05) or (hero_cnt >= 2 and 0.90) or 0.78
-		local threat_val = math.max(max_single * 1.02, total_burst * multi_mult)
-		local calc = math.max(base_t, math.floor(base_t * 0.45 + threat_val + margin + dot_pad + ping_pad + 0.5))
-		raw_thr = H.clamp(calc, base_t, max_t)
+		local burst_val = math.max(max_single * 1.02, total_burst * multi_mult)
+		raw_protect = H.clamp(math.floor(240 + burst_val + dot_pad + ping_pad + 0.5), 280, 1600)
 	else
-		raw_thr = base_t
-	end
-	if axe_floor > 0 then
-		raw_thr = math.max(raw_thr, math.min(max_t + 120, axe_floor))
+		local manual_t = ui.hp_thr:Get() or 280
+		raw_thr = manual_t
+		raw_protect = math.max(manual_t, 280 + hero_cnt * 130)
+		if axe_floor > 0 then
+			raw_thr = math.max(raw_thr, math.floor(axe_floor))
+			raw_protect = math.max(raw_protect, math.floor(axe_floor))
+		end
 	end
 
-	local hold_sec = (ui.hold_ms:Get() or 1400) / 1000.0
+	local hold_sec = 1.25
 	if raw_thr >= state.peak_thr then
 		state.peak_thr = raw_thr
 		state.peak_thr_at = now
 		state.dyn_thr = raw_thr
+	elseif (now - state.peak_thr_at) >= hold_sec then
+		state.peak_thr = raw_thr
+		state.dyn_thr = raw_thr
 	else
-		if (now - state.peak_thr_at) >= hold_sec then
-			state.peak_thr = raw_thr
-			state.dyn_thr = raw_thr
-		else
-			state.dyn_thr = state.peak_thr
-		end
+		state.dyn_thr = state.peak_thr
+	end
+	if raw_protect >= state.peak_protect then
+		state.peak_protect = raw_protect
+		state.protect_thr = raw_protect
+	elseif (now - state.peak_thr_at) >= hold_sec then
+		state.peak_protect = raw_protect
+		state.protect_thr = raw_protect
+	else
+		state.protect_thr = state.peak_protect
 	end
 
 	-- 5. Compute Survival Chance %
@@ -2103,12 +2121,12 @@ function H.start_abuse_toggle(me, armlet, is_on, now, reason)
 	local clk = os.clock()
 
 	if not is_on then
-		-- Armlet is OFF -> single instant toggle ON (+550 HP!)
+		-- Armlet is OFF -> single instant toggle ON (+550 HP over 0.60s!)
 		if H.send_armlet_toggle(me, armlet) then
 			state.toggle_fsm = "watchdog_on"
 			state.toggle_on_at = now
-			state.ramp_until = now + K.RAMP_TIME - 0.01
-			state.watchdog_until = now + H.ping() + 0.14
+			state.ramp_until = now + K.RAMP_TIME + 0.04
+			state.watchdog_until = now + H.ping() + 0.16
 			state.last_order_at = now
 			state.last_toggle_flash_at = now
 			state.last_toggle_reason = reason or "ON"
@@ -2124,18 +2142,19 @@ function H.start_abuse_toggle(me, armlet, is_on, now, reason)
 		return false
 	end
 
-	-- NEVER turn OFF while 0.60s toggle cooldown is still active
+	-- NEVER turn OFF while 0.60s toggle cooldown / HP ramp is still active
 	local cd = Ability.GetCooldown(armlet) or 0
 	if cd > 0.01 or now < state.ramp_until then
 		return false
 	end
 
-	-- Send OFF now, schedule exact 1-tick (31ms os.clock) pipelined ON!
+	-- Send OFF now, schedule exact next-server-tick pipelined ON!
 	if H.send_armlet_toggle(me, armlet) then
 		state.toggle_fsm = "need_re_on"
 		state.toggle_off_at = now
 		state.toggle_off_clk = clk
-		local gap_s = ui.pipeline:Get() and K.TICK_SEC or (H.ping() + 0.03)
+		local tick_dt = (GlobalVars and GlobalVars.GetIntervalPerTick and GlobalVars.GetIntervalPerTick()) or 0.0333
+		local gap_s = ui.pipeline:Get() and math.max(K.TICK_SEC, tick_dt + 0.005) or (H.ping() + 0.04)
 		state.re_on_due_at = now + gap_s
 		state.re_on_due_clk = clk + gap_s
 		state.last_order_at = now
@@ -2150,27 +2169,28 @@ end
 function H.tick_toggle_fsm(me, armlet, is_on, now)
 	local clk = os.clock()
 	if state.toggle_fsm == "need_re_on" then
-		-- Re-enable Armlet as soon as 1 server tick (os.clock) passed OR server already confirmed OFF!
-		if (not is_on) or (ui.pipeline:Get() and clk >= state.re_on_due_clk) then
+		-- Wait until server ALREADY confirmed OFF, OR next server tick AND >= 38ms os.clock elapsed!
+		local ready_pipe = ui.pipeline:Get() and clk >= state.re_on_due_clk and now > state.toggle_off_at
+		if (not is_on) or ready_pipe then
 			if H.can_toggle_now(me, armlet) then
 				if H.send_armlet_toggle(me, armlet) then
 					state.toggle_fsm = "watchdog_on"
 					state.toggle_on_at = now
-					state.ramp_until = now + K.RAMP_TIME - 0.01
-					state.watchdog_until = now + H.ping() + 0.14
+					state.ramp_until = now + K.RAMP_TIME + 0.04
+					state.watchdog_until = now + H.ping() + 0.16
 					state.last_order_at = now
-					H.dbg("Armlet RE-ON sent (+30ms pipeline)")
+					H.dbg("Armlet RE-ON sent")
 				end
 			end
 			return true
 		end
-		if (clk - state.toggle_off_clk) > 0.28 then
+		if (clk - state.toggle_off_clk) > 0.30 then
 			state.toggle_fsm = "watchdog_on"
-			state.watchdog_until = now + 0.18
+			state.watchdog_until = now + 0.20
 		end
 		return true
 	elseif state.toggle_fsm == "watchdog_on" then
-		if is_on and (now - state.toggle_on_at) >= (H.ping() + 0.03) then
+		if is_on and (now - state.toggle_on_at) >= (H.ping() + 0.05) then
 			state.toggle_fsm = nil
 			return false
 		end
@@ -2178,8 +2198,8 @@ function H.tick_toggle_fsm(me, armlet, is_on, now)
 			if (not is_on) and H.can_toggle_now(me, armlet) and (Ability.GetCooldown(armlet) or 0) <= 0.01 then
 				H.send_armlet_toggle(me, armlet)
 				state.toggle_on_at = now
-				state.ramp_until = now + K.RAMP_TIME - 0.01
-				state.watchdog_until = now + H.ping() + 0.15
+				state.ramp_until = now + K.RAMP_TIME + 0.04
+				state.watchdog_until = now + H.ping() + 0.18
 				H.dbg("Armlet Watchdog: recovered stuck-OFF -> ON!")
 				return true
 			end
@@ -2239,6 +2259,7 @@ function H.run_armlet_logic(me, armlet, now)
 	local any_proj, proj_eta, proj_dmg, total_soon_dmg = H.update_projectiles_and_casts(me, now)
 	local enemy_near, melee_dmg, _, safe_for_off = H.scan_threats(me, now, any_proj or hp <= (state.dyn_thr + 280))
 	local thr = state.dyn_thr
+	local p_thr = state.protect_thr
 	local in_danger = enemy_near or any_proj or state.dot_active or ((now - state.last_damage_at) <= 2.6)
 	local threat_dmg = math.max(total_soon_dmg, melee_dmg, state.last_hero_cnt >= 3 and state.last_total_burst * 0.45 or 0)
 
@@ -2249,7 +2270,7 @@ function H.run_armlet_logic(me, armlet, now)
 		if bm then
 			local my_raw = (NPC.GetTrueMaximumDamage and NPC.GetTrueMaximumDamage(me)) or 110
 			local reflect_est = my_raw * H.armor_mult(me) * 0.85
-			if hp <= math.max(thr + 140, 580) or (hp - reflect_est) <= math.max(110, thr) or is_on and cd > 0.01 then
+			if hp <= math.max(thr + 140, 580) or (hp - reflect_est) <= math.max(110, thr) or (is_on and cd > 0.01) then
 				state.want_atk_target = nil
 				H.issue_stop_attack(me, now)
 				H.dbg("Cancel Attack: Enemy Blade Mail active! HP=" .. tostring(hp))
@@ -2258,26 +2279,26 @@ function H.run_armlet_logic(me, armlet, now)
 	end
 
 	-- 2. Shield & Heal Bridging (during Armlet 0.60s CD or massive 1v5 focus!)
-	H.try_abuse_shield(me, now, hp, thr, in_danger, threat_dmg, cd)
-	H.try_abuse_heal(me, now, hp, thr, in_danger, threat_dmg, cd)
+	H.try_abuse_shield(me, now, hp, p_thr, in_danger, threat_dmg, cd)
+	H.try_abuse_heal(me, now, hp, p_thr, in_danger, threat_dmg, cd)
 
 	-- 3. Emergency / Lethal Incoming Projectile, Cast or Melee Attack
 	local lead = (ui.pipeline:Get() and 0.16 or (0.14 + ping)) + ping
 	local fatal_floor = math.max(45, state.axe_dunk_floor)
 	if ui.proj_sync:Get() and any_proj and total_soon_dmg > 0 then
 		local post_hp = hp - total_soon_dmg
-		-- Armlet is OFF -> instant ON if hit drops below threshold!
-		if (not is_on) and proj_eta <= (lead + 0.28) and post_hp <= thr then
+		-- Armlet is OFF -> instant ON if hit drops below protect threshold!
+		if (not is_on) and proj_eta <= (lead + 0.28) and post_hp <= p_thr then
 			if H.start_abuse_toggle(me, armlet, false, now, "PROJ_ON") then return end
 		end
-		-- Armlet is ON -> OFF->ON only when hp < 548 (otherwise OFF->ON yields 0 HP!)
-		if is_on and hp < 548 and cd <= 0.01 and now >= state.ramp_until and post_hp <= fatal_floor then
+		-- Armlet is ON -> OFF->ON only when hp < 540 (otherwise OFF->ON yields 0 HP!)
+		if is_on and hp < 540 and cd <= 0.01 and now >= state.ramp_until and post_hp <= fatal_floor then
 			if proj_eta >= (K.TICK_SEC + 0.03) and proj_eta <= (lead + 0.35) then
 				if H.start_abuse_toggle(me, armlet, true, now, "LETHAL_PROJ") then return end
 			end
 		end
 	end
-	if is_on and hp < 548 and melee_dmg > 0 and cd <= 0.01 and now >= state.ramp_until then
+	if is_on and hp < 540 and melee_dmg > 0 and cd <= 0.01 and now >= state.ramp_until then
 		if (hp - melee_dmg) <= fatal_floor then
 			if H.is_safe_toggle_window(me, hp, true, now, proj_eta, proj_dmg) then
 				if H.start_abuse_toggle(me, armlet, true, now, "LETHAL_MELEE") then return end
@@ -2285,16 +2306,15 @@ function H.run_armlet_logic(me, armlet, now)
 		end
 	end
 
-	-- 4. Always-On Automatic HP Threshold Abuse (respects real 550 HP Armlet cap so never zero-gain toggles at 800+ HP!)
-	local off_on_cap = (state.last_hero_cnt >= 3 or state.last_total_burst >= 480) and 530 or 510
-	local toggle_thr = math.min(thr, off_on_cap)
+	-- 4. Always-On Automatic HP Threshold Abuse (never loops at 510+ HP; Auto-ON uses protect_thr, OFF->ON uses dyn_thr!)
+	local toggle_thr = math.min(thr, 520)
 	if not is_on then
-		if in_danger and hp <= thr and H.start_abuse_toggle(me, armlet, false, now, "LOW_HP_ON") then
+		if in_danger and hp <= p_thr and H.start_abuse_toggle(me, armlet, false, now, "LOW_HP_ON") then
 			return
 		end
 	elseif hp <= toggle_thr and in_danger and cd <= 0.01 and now >= state.ramp_until then
 		if H.is_safe_toggle_window(me, hp, true, now, proj_eta, proj_dmg) then
-			if H.start_abuse_toggle(me, armlet, true, now, "THR_" .. tostring(thr)) then
+			if H.start_abuse_toggle(me, armlet, true, now, "THR_" .. tostring(toggle_thr)) then
 				return
 			end
 		end
@@ -2342,7 +2362,7 @@ function H.run_armlet_logic(me, armlet, now)
 			if H.send_armlet_toggle(me, armlet) then
 				state.last_order_at = now
 				state.last_combat_at = now
-				state.ramp_until = now + K.RAMP_TIME - 0.01
+				state.ramp_until = now + K.RAMP_TIME + 0.04
 				H.dbg("Auto-ON: Combat target")
 				return
 			end
@@ -2354,8 +2374,7 @@ function H.run_armlet_logic(me, armlet, now)
 		local delay = ui.auto_off_delay:Get() or 3
 		local max_pct = ui.auto_off_hp:Get() or 85
 		local cur_pct = (hp / math.max(1, max_hp)) * 100
-		local base_t = ui.hp_thr:Get() or 300
-		local safe_hp_floor = math.min(thr, base_t) + 35
+		local safe_hp_floor = math.min(thr, 300) + 35
 		if (not NPC.IsAttacking(me)) and (not state.want_atk_target or now >= state.want_atk_until)
 			and (now - state.last_combat_at) >= delay and (now - state.last_damage_at) >= delay
 			and cur_pct <= max_pct and hp > safe_hp_floor and cd <= 0.01 and now >= state.ramp_until and (now - state.last_order_at) >= 0.35 then
@@ -2388,11 +2407,9 @@ function R.ensure_fonts()
 	if not R.font_icon or R.font_icon == 0 then
 		R.font_icon = R.font_b
 	end
-	R.f_bold = Render.LoadFont("MuseoSansEx", Enum.FontCreate.FONTFLAG_ANTIALIAS, 700)
-	if not R.f_bold or R.f_bold == 0 then R.f_bold = R.font_b end
-	R.f_reg = Render.LoadFont("MuseoSansEx", Enum.FontCreate.FONTFLAG_ANTIALIAS, 500)
-	if not R.f_reg or R.f_reg == 0 then R.f_reg = R.font_n end
-	R.f_small = R.f_reg
+	R.f_bold = R.font_b
+	R.f_reg = R.font_n
+	R.f_small = R.font_n
 	if Render.LoadImage then
 		R.armlet_img = Render.LoadImage(K.ICON_ARMLET)
 	end
@@ -3809,7 +3826,7 @@ end
 -- ============================================================================
 
 function R.text_size(font, sz, txt)
-	local k = tostring(sz) .. ":" .. txt
+	local k = tostring(font) .. ":" .. tostring(sz) .. ":" .. txt
 	local v = R.text_sz[k]
 	if v then return v end
 	local s = Render.TextSize(font, sz, txt)
@@ -3844,6 +3861,34 @@ function R.save_hud_pos()
 	end
 end
 
+function R.draw_builtin_warning(scr)
+	if not ui.warn_builtin:Get() or state.builtin_conflict ~= true then return end
+	local f = R.font_b or R.f_bold
+	local main_txt = L("arp_ui_builtin_warn")
+	local sub_txt = L("arp_ui_builtin_warn_sub")
+	local fs1 = math.max(24, math.floor(scr.y * 0.030))
+	local fs2 = math.max(15, math.floor(scr.y * 0.017))
+	local s1 = Render.TextSize(f, fs1, main_txt)
+	local s2 = Render.TextSize(f, fs2, sub_txt)
+	local box_w = math.max(s1.x, s2.x) + 36
+	local box_h = s1.y + s2.y + 24
+	local bx = math.floor((scr.x - box_w) * 0.5)
+	local by = math.floor(scr.y * 0.38 - box_h * 0.5)
+
+	Render.FilledRect(Vec2(bx, by), Vec2(bx + box_w, by + box_h), Color(20, 6, 8, 220), 10)
+	Render.Rect(Vec2(bx, by), Vec2(bx + box_w, by + box_h), Color(255, 50, 50, 245), 10, Enum.DrawFlags.None, 2.0)
+
+	local x1 = math.floor((scr.x - s1.x) * 0.5)
+	local y1 = by + 10
+	Render.Text(f, fs1, main_txt, Vec2(x1 + 2, y1 + 2), Color(0, 0, 0, 220))
+	Render.Text(f, fs1, main_txt, Vec2(x1, y1), Color(255, 52, 52, 255))
+
+	local x2 = math.floor((scr.x - s2.x) * 0.5)
+	local y2 = y1 + s1.y + 4
+	Render.Text(f, fs2, sub_txt, Vec2(x2 + 1, y2 + 1), Color(0, 0, 0, 200))
+	Render.Text(f, fs2, sub_txt, Vec2(x2, y2), Color(255, 195, 195, 245))
+end
+
 function R.draw_hud_pill(me, armlet, scr, now)
 	if not ui.hud_enable:Get() then return end
 	R.load_hud_pos(scr)
@@ -3854,11 +3899,61 @@ function R.draw_hud_pill(me, armlet, scr, now)
 	local ramp_rem = math.max(0, state.ramp_until - now)
 
 	local show_threats = (not compact) and ui.hud_threats:Get() and (#state.top_threats > 0)
-	local show_warn = state.builtin_conflict == true
-	local w = math.floor((compact and 168 or 230) * sc)
+
+	local accent
+	local status_txt
+	if state.ice_blast_active then
+		accent = Color(95, 195, 255, 255)
+		status_txt = L("arp_ui_state_aa")
+	elseif ramp_rem > 0.02 then
+		accent = Color(255, 185, 65, 255)
+		status_txt = string.format("%s %.2fs", L("arp_ui_state_ramp"), ramp_rem)
+	elseif is_on then
+		accent = Color(255, 88, 88, 255)
+		status_txt = L("arp_ui_state_on")
+	else
+		accent = Color(145, 155, 175, 255)
+		status_txt = L("arp_ui_state_off")
+	end
+
+	local surv = state.survival_pct
+	local surv_col = (surv >= 80) and Color(90, 235, 130, 255)
+		or ((surv >= 55) and Color(255, 200, 75, 255) or Color(255, 85, 85, 255))
+
+	local pad = math.floor(12 * sc)
+	local fs_big = math.max(10, math.floor(14 * sc))
+	local fs_sm = math.max(9, math.floor(11 * sc))
+	local font_b = R.font_b or R.f_bold
+	local font_n = R.font_n or R.f_reg
+
+	local title = "ARMLET  " .. status_txt
+	local dt_t = state.dot_active and L("arp_ui_dot") or ""
+	local thr_txt = compact and string.format("%d HP", state.dyn_thr) or string.format("%s: %d HP", L("arp_ui_thr"), state.dyn_thr)
+	local surv_txt = compact and string.format("%d%%", surv) or string.format("%s %d%%", L("arp_ui_surv"), surv)
+
+	-- Dynamic pill width so labels NEVER overlap or vanish when Armlet is ON!
+	local content_w = math.floor((compact and 148 or 214) * sc)
+	if compact then
+		local w2 = R.text_size(font_b, fs_big, thr_txt).x + R.text_size(font_b, fs_big, surv_txt).x + math.floor(14 * sc)
+		content_w = math.max(content_w, w2)
+	else
+		local w1 = R.text_size(font_b, fs_sm, title).x + (state.dot_active and (R.text_size(font_b, fs_sm, dt_t).x + 10) or 0)
+		local w2 = R.text_size(font_b, fs_big, thr_txt).x + R.text_size(font_b, fs_big, surv_txt).x + math.floor(16 * sc)
+		content_w = math.max(content_w, w1, w2)
+		if show_threats then
+			for i = 1, #state.top_threats do
+				local th = state.top_threats[i]
+				local nm = th.name:sub(1, 14)
+				local dm = string.format("-%d", th.dmg)
+				local wt = R.text_size(font_n, fs_sm, nm).x + R.text_size(font_b, fs_sm, dm).x + math.floor(14 * sc)
+				if wt > content_w then content_w = wt end
+			end
+		end
+	end
+
+	local w = math.floor(content_w + pad * 2)
 	local base_h = math.floor((compact and 38 or 54) * sc)
-	local extra_h = (show_threats and math.floor((14 + #state.top_threats * 14) * sc) or 0)
-		+ (show_warn and math.floor(18 * sc) or 0)
+	local extra_h = show_threats and math.floor((12 + #state.top_threats * 14) * sc) or 0
 	local h = base_h + extra_h
 	local x, y = state.hud_x, state.hud_y
 
@@ -3880,70 +3975,34 @@ function R.draw_hud_pill(me, armlet, scr, now)
 		R.save_hud_pos()
 	end
 
-	-- Colors
-	local accent
-	local status_txt
-	if state.ice_blast_active then
-		accent = Color(95, 195, 255, 255)
-		status_txt = L("arp_ui_state_aa")
-	elseif ramp_rem > 0.02 then
-		accent = Color(255, 185, 65, 255)
-		status_txt = string.format("%s %.2fs", L("arp_ui_state_ramp"), ramp_rem)
-	elseif is_on then
-		accent = Color(255, 88, 88, 255)
-		status_txt = L("arp_ui_state_on")
-	else
-		accent = Color(145, 155, 175, 255)
-		status_txt = L("arp_ui_state_off")
-	end
-
-	local surv = state.survival_pct
-	local surv_col = (surv >= 80) and Color(90, 235, 130, 255)
-		or ((surv >= 55) and Color(255, 200, 75, 255) or Color(255, 85, 85, 255))
-
 	local r = math.floor(10 * sc)
-	local bg = Color(14, 16, 22, 224)
-	local border = (now - state.last_toggle_flash_at <= 0.45) and Color(255, 120, 90, 235) or Color(accent.r, accent.g, accent.b, 145)
+	local bg = Color(14, 16, 22, 228)
+	local border = (now - state.last_toggle_flash_at <= 0.45) and Color(255, 120, 90, 235) or Color(accent.r, accent.g, accent.b, 155)
 
 	Render.FilledRect(Vec2(x, y), Vec2(x + w, y + h), bg, r)
 	Render.Rect(Vec2(x, y), Vec2(x + w, y + h), border, r, Enum.DrawFlags.None, 1.4)
-
-	-- Accent bar on left
 	Render.FilledRect(Vec2(x + 2, y + 6), Vec2(x + 5, y + h - 6), accent, 2)
 
-	local pad = math.floor(12 * sc)
-	local fs_big = math.max(10, math.floor(14 * sc))
-	local fs_sm = math.max(9, math.floor(11 * sc))
-
 	if compact then
-		local t1 = string.format("%d HP", state.dyn_thr)
-		local t2 = string.format("%d%%", surv)
-		Render.Text(R.f_bold, fs_big, t1, Vec2(x + pad, y + math.floor(10 * sc)), Color(245, 248, 255, 255))
-		local s2 = R.text_size(R.f_bold, fs_big, t2)
-		Render.Text(R.f_bold, fs_big, t2, Vec2(x + w - pad - s2.x, y + math.floor(10 * sc)), surv_col)
+		Render.Text(font_b, fs_big, thr_txt, Vec2(x + pad, y + math.floor(10 * sc)), Color(245, 248, 255, 255))
+		local s2 = R.text_size(font_b, fs_big, surv_txt)
+		Render.Text(font_b, fs_big, surv_txt, Vec2(x + w - pad - s2.x, y + math.floor(10 * sc)), surv_col)
 	else
 		local top_y = y + math.floor(7 * sc)
-		local title = "ARMLET  " .. status_txt
-		Render.Text(R.f_bold, fs_sm, title, Vec2(x + pad, top_y), accent)
+		Render.Text(font_b, fs_sm, title, Vec2(x + pad, top_y), accent)
 
-		-- Badges (DoT)
-		local bx = x + w - pad
 		if state.dot_active then
-			local dt_t = L("arp_ui_dot")
-			local s = R.text_size(R.f_bold, fs_sm - 1, dt_t)
-			bx = bx - s.x - 4
-			Render.Text(R.f_bold, fs_sm - 1, dt_t, Vec2(bx, top_y), Color(185, 125, 255, 255))
+			local s = R.text_size(font_b, fs_sm, dt_t)
+			Render.Text(font_b, fs_sm, dt_t, Vec2(x + w - pad - s.x, top_y), Color(185, 125, 255, 255))
 		end
 
 		local row2_y = y + math.floor(25 * sc)
-		local thr_txt = string.format("%s: %d HP", L("arp_ui_thr"), state.dyn_thr)
-		local surv_txt = string.format("%s %d%%", L("arp_ui_surv"), surv)
-		Render.Text(R.f_bold, fs_big, thr_txt, Vec2(x + pad, row2_y), Color(245, 248, 255, 255))
-		local ss = R.text_size(R.f_bold, fs_big, surv_txt)
-		Render.Text(R.f_bold, fs_big, surv_txt, Vec2(x + w - pad - ss.x, row2_y), surv_col)
+		Render.Text(font_b, fs_big, thr_txt, Vec2(x + pad, row2_y), Color(245, 248, 255, 255))
+		local ss = R.text_size(font_b, fs_big, surv_txt)
+		Render.Text(font_b, fs_big, surv_txt, Vec2(x + w - pad - ss.x, row2_y), surv_col)
 
-		local cur_y = y + base_h
 		if show_threats then
+			local cur_y = y + base_h
 			Render.FilledRect(Vec2(x + pad, cur_y - 2), Vec2(x + w - pad, cur_y - 1), Color(255, 255, 255, 28), 0)
 			cur_y = cur_y + math.floor(4 * sc)
 			for i = 1, #state.top_threats do
@@ -3951,14 +4010,11 @@ function R.draw_hud_pill(me, armlet, scr, now)
 				local nm = th.name:sub(1, 14)
 				local dm = string.format("-%d", th.dmg)
 				local col = th.active and Color(255, 110, 100, 255) or Color(200, 208, 224, 225)
-				Render.Text(R.f_reg, fs_sm, nm, Vec2(x + pad, cur_y), col)
-				local ds = R.text_size(R.f_bold, fs_sm, dm)
-				Render.Text(R.f_bold, fs_sm, dm, Vec2(x + w - pad - ds.x, cur_y), col)
+				Render.Text(font_n, fs_sm, nm, Vec2(x + pad, cur_y), col)
+				local ds = R.text_size(font_b, fs_sm, dm)
+				Render.Text(font_b, fs_sm, dm, Vec2(x + w - pad - ds.x, cur_y), col)
 				cur_y = cur_y + math.floor(14 * sc)
 			end
-		end
-		if show_warn then
-			Render.Text(R.f_bold, fs_sm - 1, L("arp_ui_builtin_warn"), Vec2(x + pad, cur_y + 2), Color(255, 210, 70, 255))
 		end
 	end
 end
@@ -4223,13 +4279,15 @@ end
 
 function script.OnDraw()
 	if not ui.enable:Get() or not Engine.IsInGame() then return end
+	R.ensure_fonts()
+	local scr = Render.ScreenSize()
+	R.draw_builtin_warning(scr)
+
 	local me = Heroes.GetLocal()
 	if not me or not Entity.IsAlive(me) then return end
 	local armlet = H.get_armlet(me)
 	if not armlet then return end
 
-	R.ensure_fonts()
-	local scr = Render.ScreenSize()
 	local now = H.now()
 	R.draw_hud_pill(me, armlet, scr, now)
 	R.draw_world_tag(me, now)
