@@ -1,3 +1,15 @@
+[v1.0.3]
+ru:
+- Максимально быстрый абуз Армлета: прямой Ability.Toggle(fast=true) + точный 1-тик пайплайн по os.clock() без лишних задержек перед КД
+- Максимальный расчёт порога HP вплоть до 1v5 (2 основных контрола: «Порог здоровья» + «Автоматический расчёт» с шестерёнкой параметров до 1800 HP): учитывает количество врагов, все готовые спеллы, Dagon, криты, скорость атаки, иллюзии, вышки и Рошана
+- Новые функции выживания: «Использовать хил для абуза» (10 предметов), «Использовать щит для абуза» (6 предметов), «Включение перед использованием» (иллюзии/Manta/Bottle) и «Отмена атаки для абуза при необходимости» (защита от Blade Mail / Spiked Carapace)
+- Полностью переработаны «Бой и умное включение»: мгновенное Авто-ВКЛ через приказы атаки и анимацию замаха + надёжное Авто-ВЫКЛ вне боя без залипаний
+en:
+- Maximum-speed Armlet abusing: direct fast Ability.Toggle + exact os.clock() 1-tick pipeline with zero wasted post-CD delay
+- Full 1v1-5v1 dynamic HP calculation (2 clean main controls: "Health Threshold" + "Automatic Calculation" gear up to 1800 HP): evaluates enemy count, ready spells, Dagon, crits, attack speed, illusions, towers & Roshan built on your HP floor
+- New abuse survival tools: "Heal to Abuse" (10 items), "Shield to Abuse" (6 items), "Enable before Use" (illusions/Manta/Bottle) & "Cancel Attack to Abuse when needed" (Blade Mail / Spiked Carapace safety)
+- Rebuilt Combat Auto-ON & Smart Auto-OFF via attack orders, attack animations and clean out-of-combat detection
+
 [v1.0.2]
 ru:
 - Полностью автоматический абуз как в стандартном Armlet Abuse (убрана ручная клавиша, абуз работает всегда сам без лишних кнопок!)

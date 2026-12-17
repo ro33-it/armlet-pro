@@ -1,7 +1,7 @@
--- Armlet Pro v1.0.2 for Umbrella API v2.0
+-- Armlet Pro v1.0.3 for Umbrella API v2.0
 -- Menu path: Miscellaneous -> In Game -> Armlet Pro
--- Frame-0 Pipelined Armlet Abuse, Dynamic Auto-Threshold, Projectile/Melee/Spell/DoT Tick-Sync,
--- Anti-Ice-Blast & Anti-Axe Protection, Smart Combat Auto-ON/OFF, Draggable Status HUD & Live GitHub Updater
+-- Frame-0 Pipelined Armlet Abuse, 5v1 Max-Survival Auto-Threshold (Spells/Crits/APS/Armor/Res),
+-- Heal & Shield Abuse Bridging, Pre-Illusion Armlet Enable, Blade Mail Attack Cancel & Combat Auto-ON/OFF
 
 local qLocalization = (function()
 	local lib = {}
@@ -287,12 +287,22 @@ local loc = qLocalization.new({
 		arp_melee_sync = "Melee Swing & Cast Awareness",
 		arp_melee_sync_tip = "Detects enemy melee swings, Roshan hits and dangerous nuke cast animations.",
 
-		arp_auto_thr = "Dynamic Auto-Threshold",
-		arp_auto_thr_tip = "Automatically calculates safe HP threshold from real mitigated damage of nearby enemies, towers, illusions & creeps.",
-		arp_min_thr = "Min HP Threshold",
-		arp_min_thr_tip = "Minimum HP threshold when danger is low (also used as manual threshold when Auto-Threshold is OFF).",
-		arp_max_thr = "Max HP Threshold",
-		arp_max_thr_tip = "Upper cap for dynamic HP threshold.",
+		arp_abuse_heals = "Heal to Abuse",
+		arp_abuse_heals_tip = "Automatically uses selected heals during Armlet cooldown or lethal focus (Wand/Stick, Faerie Fire, Greaves, Mek, Locket, Lotuses, Cheese) to survive 5v1 burst.",
+		arp_abuse_shields = "Shield to Abuse",
+		arp_abuse_shields_tip = "Automatically activates selected barrier shields (Glimmer, Pipe, Crimson, Pavise, Solar Crest, Ash Legion Shield) under heavy focus or Armlet cooldown.",
+		arp_enable_before_use = "Auto Enable Before Use",
+		arp_enable_before_use_tip = "Automatically turns Armlet ON right before casting selected illusion items/spells (Manta, Illusion Bottle, Phantasm, Conjure Image, Mirror Image, Doppelganger, Disruption) for +25 STR illusions!",
+		arp_cancel_attack_bm = "Cancel Attack to Abuse (Blade Mail)",
+		arp_cancel_attack_bm_tip = "Cancels your attack immediately when hitting active Blade Mail / Spiked Carapace or when your own reflected hit would kill you during Armlet toggle.",
+
+		arp_hp_thr = "HP Threshold",
+		arp_hp_thr_tip = "Base HP threshold (exact threshold in manual mode, and minimum safety floor when Auto Calculation is ON).",
+		arp_auto_thr = "Automatic Calculation",
+		arp_auto_thr_tip = "Automatically calculates optimal HP threshold from nearby enemy count (up to 5 heroes!), all ready spells, crits, attack speed, towers, illusions & creeps using your base HP Threshold as floor.",
+		arp_gear_calc = "Calculation Settings",
+		arp_max_thr = "Max Auto Threshold",
+		arp_max_thr_tip = "Upper cap for automatic HP threshold calculation (default 1100 HP for 5v1 survival).",
 		arp_margin = "Safety Margin (+HP)",
 		arp_margin_tip = "Extra HP buffer added on top of predicted burst damage.",
 		arp_radius = "Threat Scan Radius",
@@ -338,7 +348,7 @@ local loc = qLocalization.new({
 		arp_upd_m_ask = "Ask me",
 		arp_upd_m_auto = "Auto",
 		arp_upd_m_off = "Off",
-		arp_upd_status_lbl = "v1.0.2",
+		arp_upd_status_lbl = "v1.0.3",
 		arp_upd_check = "Check / Update",
 		arp_upd_check_tip = "Check GitHub for a newer version and open the update card if available.",
 		arp_upd_changelog = "What's New",
@@ -405,12 +415,22 @@ local loc = qLocalization.new({
 		arp_melee_sync = "Учёт мили-замахов и кастов",
 		arp_melee_sync_tip = "Видит замахи мили-героев, Рошана и опасные касты (Laguna, Finger, Scythe и др.).",
 
-		arp_auto_thr = "Динамический авто-порог HP",
-		arp_auto_thr_tip = "Сам рассчитывает безопасный порог HP по реальному урону (с учётом твоей брони и маг. резиста) от врагов, вышек, иллюзий и крипов рядом.",
-		arp_min_thr = "Мин. порог HP",
-		arp_min_thr_tip = "Минимальный порог HP при низкой угрозе (также работает как ручной порог, если авто-порог выключен).",
-		arp_max_thr = "Макс. порог HP",
-		arp_max_thr_tip = "Верхний предел динамического порога HP.",
+		arp_abuse_heals = "Использовать хил для абуза",
+		arp_abuse_heals_tip = "Автоматически прожимает выбранный хил (Wand/Stick, Faerie Fire, Greaves, Mek, Locket, Лотосы, Сыр), чтобы пережить КД Армлета или фокус 5 врагов.",
+		arp_abuse_shields = "Использовать щит для абуза",
+		arp_abuse_shields_tip = "Автоматически включает выбранный щит (Glimmer, Pipe, Crimson, Pavise, Solar Crest, Ash Legion Shield) под сильным фокусом или в КД Армлета.",
+		arp_enable_before_use = "Включение перед использованием",
+		arp_enable_before_use_tip = "Автоматически включает Армлет ДО каста выбранных иллюзий (Manta, Bottle с иллюзией, Phantasm, Conjure Image, Mirror Image, Doppelganger, Disruption) для передачи +25 силы иллюзиям!",
+		arp_cancel_attack_bm = "Отмена атаки для абуза при необходимости",
+		arp_cancel_attack_bm_tip = "Отменяет атаку при необходимости (активный Blade Mail / Spiked Carapace у врага или опасность убить себя ответным уроном при абузе на 1 HP).",
+
+		arp_hp_thr = "Порог здоровья",
+		arp_hp_thr_tip = "Базовый порог HP (точный порог при ручном режиме и нижняя граница при включённом авто-расчёте).",
+		arp_auto_thr = "Автоматический расчёт",
+		arp_auto_thr_tip = "Сам рассчитывает нужный порог HP (вплоть до фокуса 5 героев!): учитывает количество врагов, все готовые спеллы, криты, скорость атаки, вышки и иллюзии, опираясь на твой Порог здоровья.",
+		arp_gear_calc = "Параметры авто-расчёта",
+		arp_max_thr = "Макс. авто-порог HP",
+		arp_max_thr_tip = "Верхний предел автоматического порога HP (по умолчанию 1100 HP для выживания 1v5).",
 		arp_margin = "Запас безопасности (+HP)",
 		arp_margin_tip = "Дополнительный запас HP поверх рассчитанного урона врагов.",
 		arp_radius = "Радиус сканирования угроз",
@@ -456,7 +476,7 @@ local loc = qLocalization.new({
 		arp_upd_m_ask = "Спрашивать",
 		arp_upd_m_auto = "Авто",
 		arp_upd_m_off = "Выкл",
-		arp_upd_status_lbl = "v1.0.2",
+		arp_upd_status_lbl = "v1.0.3",
 		arp_upd_check = "Проверить / Обновить",
 		arp_upd_check_tip = "Проверить новую версию на GitHub и открыть карточку обновления.",
 		arp_upd_changelog = "Что нового",
@@ -514,7 +534,7 @@ local L = loc.Get
 local K = {
 	ORDER_ID = "armlet_pro_toggle",
 	DB_KEY = "armlet_pro",
-	VERSION = "v1.0.2",
+	VERSION = "v1.0.3",
 	UPD_HEAD_API = "https://api.github.com/repos/ro33-it/armlet-pro/git/ref/heads/main",
 	UPD_MIRRORS = {
 		{ name = "GitHub Raw", base = "https://raw.githubusercontent.com/ro33-it/armlet-pro/", bust = true },
@@ -528,17 +548,34 @@ local K = {
 	UPD_CHECK_SEC = 300,
 	CHANGELOG = {
 		ru = {
-			"Полностью автоматический абуз как в стандартном Armlet Abuse (убрана ручная клавиша, абуз работает всегда сам без лишних кнопок!)",
-			"Исправлен дедлок мили-замахов и DoT/снарядов в H.is_safe_toggle_window — скрипт больше не залипает и стабильно переключит при HP <= порога (против героев, крипов, нейтралов, вышек, Рошана и самодрейна)",
-			"Точный 1-тик пайплайн (K.TICK_SEC = 0.030 -> ровно 33.3мс вместо 2 тиков), активная защита от смертельных мили-ударов и авто-ВЫКЛ по умолчанию выключен",
+			"Переработан движок абуза (Ability.Toggle + os.clock 1-тик 33мс без лишних задержек): максимальная скорость переключения для выживания даже против 5 героев!",
+			"В блоке «Порог HP и расчёт урона» оставлены 2 главные настройки — «Порог здоровья» и «Автоматический расчёт»: скрипт сам считает число врагов (1–5), все их готовые спеллы, Dagon, криты, скорость атаки, иллюзии и вышки, выставляя точный 5v1 порог от твоей базы",
+			"Добавлены «Использовать хил для абуза» (10 предметов), «Использовать щит для абуза» (6 предметов), «Включение перед использованием» (Manta, Bottle-иллюзия и 5 скиллов иллюзий) и «Отмена атаки для абуза при необходимости» (против Blade Mail / Carapace)",
+			"Полностью починены «Бой и умное включение»: мгновенное Авто-ВКЛ при клике атаки/замахе/анимации по героям, Рошану и вышкам + надёжный Авто-ВЫКЛ вне боя",
 		},
 		en = {
-			"Always-on automatic Armlet Abuse just like built-in Armlet Abuse (removed manual hotkey; always abuses automatically!)",
-			"Fixed melee swing deadlock & strict DoT/projectile stalls in H.is_safe_toggle_window — reliably toggles whenever HP <= threshold (vs heroes, creeps, neutrals, towers, Roshan & self-drain)",
-			"Exact 1-tick pipeline timing (K.TICK_SEC = 0.030 -> 33.3ms instead of 2 ticks), active lethal-melee toggle guard & Auto-OFF defaulted to false",
+			"Upgraded core Armlet toggling engine (Ability.Toggle + os.clock 33ms 1-tick pipeline): maximum toggle reliability even against 5-man focus!",
+			"Streamlined Threshold group into 2 main controls — HP Threshold & Automatic Calculation: computes full 1v5 enemy count, every ready spell, Dagon, crits, attack speed, illusions & towers using your HP Threshold as base floor",
+			"Added Heal to Abuse (10 items), Shield to Abuse (6 items), Auto Enable Before Use (Manta, Illusion Bottle & 5 illusion spells), and Cancel Attack to Abuse (Blade Mail / Spiked Carapace protection)",
+			"Fixed Combat & Smart Toggle: instant Auto-ON on attack orders, animations, and swings vs heroes, Roshan & towers + reliable out-of-combat Auto-OFF",
 		},
 	},
 	CHANGELOG_HISTORY = {
+		{
+			ver = "v1.0.3",
+			ru = {
+				"Движок 1v5 максимальной выживаемости (Ability.Toggle + os.clock 33мс пайплайн)",
+				"2 главные функции порога: «Порог здоровья» и «Автоматический расчёт» по числу врагов, всем спеллам, критам и АПС",
+				"Добавлены: Использовать хил для абуза (10), Использовать щит для абуза (6), Включение перед использованием (7) и Отмена атаки при Blade Mail",
+				"Починены функции «Бой и умное включение» (Авто-ВКЛ по клику атаки/замаху и Авто-ВЫКЛ вне боя)",
+			},
+			en = {
+				"5v1 maximum-survival toggle engine (Ability.Toggle + os.clock 33ms pipeline)",
+				"Streamlined 2-control threshold: HP Threshold + Automatic Calculation across enemy count, all ready spells, crits & APS",
+				"Added Heal to Abuse (10), Shield to Abuse (6), Auto Enable Before Use (7) & Blade Mail Cancel Attack",
+				"Fixed Combat & Smart Toggle Auto-ON on attack orders/animations and safe Auto-OFF",
+			},
+		},
 		{
 			ver = "v1.0.2",
 			ru = {
@@ -581,6 +618,133 @@ local K = {
 	ICON_ARMLET = "panorama/images/items/armlet_png.vtex_c",
 	TICK_SEC = 0.030, -- 1 Dota 2 server tick (30Hz = 33.33ms)
 	RAMP_TIME = 0.60,
+	ABUSE_RECOVER = 0.60,
+	DMG_KEYS = {
+		"damage", "base_damage", "max_damage", "damage_max", "impact_damage",
+		"total_damage", "strike_damage", "hit_damage", "hero_damage", "explosion_damage",
+	},
+	ABILITY_DMG = {
+		abyssal_underlord_pit_of_malice = "pit_damage", alchemist_unstable_concoction = "max_damage",
+		bane_brain_sap = "brain_sap_damage", bane_fiends_grip = "fiend_grip_damage",
+		batrider_flamebreak = "damage_impact", beastmaster_wild_axes = "axe_damage",
+		bounty_hunter_shuriken_toss = "passthrough_damage", bristleback_quill_spray = "quill_base_damage",
+		centaur_double_edge = "edge_damage", centaur_hoof_stomp = "stomp_damage",
+		centaur_stampede = "base_damage", chaos_knight_chaos_bolt = "damage_max",
+		crystal_maiden_crystal_nova = "nova_damage", dark_willow_terrorize = "impact_damage",
+		dawnbreaker_celestial_hammer = "hammer_damage", dawnbreaker_fire_wreath = "swipe_damage",
+		dawnbreaker_solar_guardian = "base_damage", disruptor_glimpse = "max_damage",
+		disruptor_thunder_strike = "strike_damage", earth_spirit_boulder_smash = "rock_damage",
+		earth_spirit_geomagnetic_grip = "rock_damage", earthshaker_echo_slam = "echo_slam_echo_damage",
+		earthshaker_fissure = "fissure_damage", elder_titan_ancestral_spirit = "pass_damage",
+		elder_titan_echo_stomp = "stomp_damage", furion_sprout = "sprout_damage",
+		grimstroke_ink_creature = "pop_damage", grimstroke_spirit_walk = "max_damage",
+		gyrocopter_homing_missile = "hit_damage", hoodwink_acorn_shot = "acorn_shot_damage",
+		hoodwink_bushwhack = "total_damage", hoodwink_sharpshooter = "max_damage",
+		invoker_cold_snap = "freeze_damage", invoker_sun_strike = "damage", invoker_tornado = "base_damage",
+		keeper_of_the_light_illuminate = "total_damage", kez_echo_slash = "katana_echo_damage",
+		kez_raptor_dance = "base_damage", kunkka_torrent = "torrent_damage",
+		largo_song_fight_song = "burst_damage", lina_dragon_slave = "dragon_slave_damage",
+		lina_light_strike_array = "light_strike_array_damage", lina_laguna_blade = "damage",
+		lion_finger_of_death = "damage", luna_lucent_beam = "beam_damage",
+		magnataur_reverse_polarity = "polarity_damage", magnataur_shockwave = "shock_damage",
+		magnataur_skewer = "skewer_damage", marci_companion_run = "impact_damage",
+		marci_grapple = "impact_damage", marci_unleash = "pulse_damage",
+		mars_arena_of_blood = "spear_damage", medusa_mystic_snake = "snake_damage",
+		meepo_megameepo_fling = "fling_damage", meepo_poof = "poof_damage",
+		mirana_arrow = "arrow_bonus_damage", monkey_king_primal_spring = "impact_damage",
+		morphling_adaptive_strike_agi = "damage_base", necrolyte_reapers_scythe = "damage_per_health",
+		nevermore_shadowraze1 = "shadowraze_damage", nevermore_shadowraze2 = "shadowraze_damage",
+		nevermore_shadowraze3 = "shadowraze_damage", nyx_assassin_impale = "impale_damage",
+		nyx_assassin_mind_flare = "base_damage", obsidian_destroyer_sanity_eclipse = "base_damage",
+		ogre_magi_fireblast = "fireblast_damage", ogre_magi_unrefined_fireblast = "base_damage",
+		omniknight_hammer_of_purity = "base_damage", phantom_assassin_stifling_dagger = "base_damage",
+		phantom_lancer_spirit_lance = "lance_damage", primal_beast_onslaught = "knockback_damage",
+		primal_beast_rock_throw = "base_damage", puck_dream_coil = "coil_initial_damage",
+		puck_waning_rift = "damage", pudge_dismember = "dismember_damage",
+		pugna_nether_blast = "blast_damage", queenofpain_shadow_strike = "strike_damage",
+		queenofpain_sonic_wave = "damage", razor_plasma_field = "damage_max",
+		ringmaster_impalement = "damage_impact", ringmaster_tame_the_beasts = "damage_max",
+		ringmaster_wheel = "explosion_damage", sandking_burrowstrike = "damage",
+		sandking_epicenter = "epicenter_damage", sandking_scorpion_strike = "attack_damage",
+		shadow_demon_demonic_purge = "purge_damage", shadow_demon_shadow_poison = "hit_damage",
+		shredder_chakram = "pass_damage", shredder_whirling_death = "whirling_damage",
+		skywrath_mage_arcane_bolt = "bolt_damage", slardar_slithereen_crush = "crush_damage",
+		slark_dark_pact = "total_damage", slark_pounce = "pounce_damage",
+		snapfire_firesnap_cookie = "impact_damage", storm_spirit_static_remnant = "static_remnant_damage",
+		sven_storm_bolt = "bolt_damage", tidehunter_anchor_smash = "attack_damage",
+		tidehunter_gush = "gush_damage", tinker_laser = "laser_damage",
+		tiny_avalanche = "avalanche_damage", tiny_toss = "toss_damage",
+		troll_warlord_whirling_axes_ranged = "axe_damage", tusk_snowball = "snowball_damage",
+		undying_decay = "decay_damage", vengefulspirit_magic_missile = "magic_missile_damage",
+		venomancer_noxious_plague = "impact_damage", venomancer_snakebite = "base_damage",
+		venomancer_venomous_gale = "strike_damage", visage_soul_assumption = "soul_base_damage",
+		visage_summon_familiars_stone_form = "stun_damage", void_spirit_aether_remnant = "impact_damage",
+		void_spirit_astral_step = "pop_damage", windrunner_powershot = "powershot_damage",
+		wisp_spirits = "hero_damage", witch_doctor_paralyzing_cask = "base_damage",
+		zuus_arc_lightning = "arc_damage", zuus_lightning_bolt = "damage", zuus_thundergods_wrath = "damage",
+	},
+	CRIT_ABILITIES = {
+		phantom_assassin_coup_de_grace = "crit_bonus",
+		skeleton_king_mortal_strike = "crit_mult",
+		chaos_knight_chaos_strike = "crit_max",
+		juggernaut_blade_dance = "blade_dance_crit_mult",
+		brewmaster_drunken_brawler = "crit_multiplier",
+		giant_wolf_critical_strike = "crit_mult",
+		alpha_wolf_critical_strike = "crit_mult",
+	},
+	CRIT_ITEMS = {
+		item_greater_crit = "crit_multiplier",
+		item_lesser_crit = "crit_multiplier",
+		item_giant_maul = "crit_multiplier",
+	},
+	ATTACK_NUKES = {
+		tusk_walrus_punch = { crit = "crit_multiplier", flat = "bonus_damage" },
+		mars_gods_rebuke = { crit = "crit_mult" },
+		monkey_king_boundless_strike = { crit = "strike_crit_mult", flat = "strike_flat_damage" },
+	},
+	DAGONS = { "item_dagon", "item_dagon_2", "item_dagon_3", "item_dagon_4", "item_dagon_5" },
+	ILLUSIONS = {
+		item_manta = { melee = "images_do_damage_percent_melee", ranged = "images_do_damage_percent_ranged" },
+		ringmaster_funhouse_mirror = { melee = "images_do_damage_percent_melee", ranged = "images_do_damage_percent_ranged" },
+		item_illusionsts_cape = { key = "outgoing_damage" },
+		naga_siren_mirror_image = { key = "outgoing_damage" },
+		chaos_knight_phantasm = { key = "outgoing_damage" },
+		antimage_counterspell_ally = { key = "outgoing_damage" },
+		terrorblade_conjure_image = { key = "illusion_outgoing_damage" },
+		terrorblade_reflection = { key = "illusion_outgoing_damage" },
+		shadow_demon_disruption = { key = "illusion_outgoing_damage" },
+		phantom_lancer_juxtapose = { key = "illusion_damage_out_pct" },
+		phantom_lancer_doppelwalk = { key = "illusion_2_damage_out_pct" },
+	},
+	HEAL_ITEMS = {
+		{ id = "greaves", menu = "Guardian Greaves", item = "item_guardian_greaves", target = "none", icon = "panorama/images/items/guardian_greaves_png.vtex_c", req_charges = false },
+		{ id = "mekansm", menu = "Mekansm", item = "item_mekansm", target = "none", icon = "panorama/images/items/mekansm_png.vtex_c", req_charges = false },
+		{ id = "locket", menu = "Holy Locket", item = "item_holy_locket", target = "self", icon = "panorama/images/items/holy_locket_png.vtex_c", req_charges = true },
+		{ id = "stick", menu = "Magic Stick", item = "item_magic_stick", target = "none", icon = "panorama/images/items/magic_stick_png.vtex_c", req_charges = true },
+		{ id = "wand", menu = "Magic Wand", item = "item_magic_wand", target = "none", icon = "panorama/images/items/magic_wand_png.vtex_c", req_charges = true },
+		{ id = "faerie", menu = "Faerie Fire", item = "item_faerie_fire", target = "none", icon = "panorama/images/items/faerie_fire_png.vtex_c", req_charges = true },
+		{ id = "famango", menu = "Healing Lotus", item = "item_famango", target = "none", icon = "panorama/images/items/famango_png.vtex_c", req_charges = true },
+		{ id = "great_famango", menu = "Great Healing Lotus", item = "item_great_famango", target = "none", icon = "panorama/images/items/great_famango_png.vtex_c", req_charges = true },
+		{ id = "greater_famango", menu = "Greater Healing Lotus", item = "item_greater_famango", target = "none", icon = "panorama/images/items/greater_famango_png.vtex_c", req_charges = true },
+		{ id = "cheese", menu = "Cheese", item = "item_cheese", target = "none", icon = "panorama/images/items/cheese_png.vtex_c", req_charges = true },
+	},
+	SHIELD_ITEMS = {
+		{ id = "glimmer", menu = "Glimmer Cape", item = "item_glimmer_cape", target = "self", kind = "magic", icon = "panorama/images/items/glimmer_cape_png.vtex_c", mod = "modifier_item_glimmer_cape_fade" },
+		{ id = "pipe", menu = "Pipe of Insight", item = "item_pipe", target = "none", kind = "magic", icon = "panorama/images/items/pipe_png.vtex_c", mod = "modifier_item_pipe_barrier" },
+		{ id = "crimson", menu = "Crimson Guard", item = "item_crimson_guard", target = "none", kind = "phys", icon = "panorama/images/items/crimson_guard_png.vtex_c", mod = "modifier_item_crimson_guard_extra" },
+		{ id = "pavise", menu = "Pavise", item = "item_pavise", target = "self", kind = "phys", icon = "panorama/images/items/pavise_png.vtex_c", mod = "modifier_item_pavise_shield" },
+		{ id = "solar", menu = "Solar Crest", item = "item_solar_crest", target = "self", kind = "all", icon = "panorama/images/items/solar_crest_png.vtex_c", mod = "modifier_item_solar_crest_armor_addition" },
+		{ id = "ash_shield", menu = "Ash Legion Shield", item = "item_ash_legion_shield", target = "none", kind = "all", neutral = true, icon = "panorama/images/items/ash_legion_shield_png.vtex_c", mod = "modifier_item_ash_legion_shield" },
+	},
+	PRE_ENABLE_ILLS = {
+		{ id = "manta", menu = "Manta Style", ability = "item_manta", is_item = true, icon = "panorama/images/items/manta_png.vtex_c" },
+		{ id = "bottle_illu", menu = "Bottle (Illusion)", ability = "item_bottle", is_item = true, is_bottle = true, icon = "panorama/images/items/bottle_illusion_png.vtex_c" },
+		{ id = "phantasm", menu = "Chaos Knight: Phantasm", ability = "chaos_knight_phantasm", icon = "panorama/images/spellicons/chaos_knight_phantasm_png.vtex_c" },
+		{ id = "conjure_image", menu = "Terrorblade: Conjure Image", ability = "terrorblade_conjure_image", icon = "panorama/images/spellicons/terrorblade_conjure_image_png.vtex_c" },
+		{ id = "mirror_image", menu = "Naga Siren: Mirror Image", ability = "naga_siren_mirror_image", icon = "panorama/images/spellicons/naga_siren_mirror_image_png.vtex_c" },
+		{ id = "doppelganger", menu = "Phantom Lancer: Doppelganger", ability = "phantom_lancer_doppelwalk", icon = "panorama/images/spellicons/phantom_lancer_doppelwalk_png.vtex_c" },
+		{ id = "disruption", menu = "Shadow Demon: Disruption", ability = "shadow_demon_disruption", icon = "panorama/images/spellicons/shadow_demon_disruption_png.vtex_c" },
+	},
 
 	-- Modifiers that block HP restoration or cause shatter on Armlet OFF
 	ANTI_TOGGLE_OFF_MODS = {
@@ -740,26 +904,59 @@ do
 	ui.melee_sync = g_core:Switch("arp_melee_sync", true, "\u{f6de}")
 	ui.melee_sync:ToolTip("arp_melee_sync_tip")
 
+	local heal_list = {}
+	for i = 1, #K.HEAL_ITEMS do
+		local it = K.HEAL_ITEMS[i]
+		heal_list[#heal_list + 1] = { it.menu, it.icon, true }
+	end
+	ui.abuse_heals = g_core:MultiSelect("arp_abuse_heals", heal_list, true)
+	ui.abuse_heals:Icon("\u{f004}")
+	ui.abuse_heals:ToolTip("arp_abuse_heals_tip")
+	ui.abuse_heals:DragAllowed(true)
+
+	local shield_list = {}
+	for i = 1, #K.SHIELD_ITEMS do
+		local it = K.SHIELD_ITEMS[i]
+		shield_list[#shield_list + 1] = { it.menu, it.icon, true }
+	end
+	ui.abuse_shields = g_core:MultiSelect("arp_abuse_shields", shield_list, true)
+	ui.abuse_shields:Icon("\u{f3ed}")
+	ui.abuse_shields:ToolTip("arp_abuse_shields_tip")
+	ui.abuse_shields:DragAllowed(true)
+
+	local pre_list = {}
+	for i = 1, #K.PRE_ENABLE_ILLS do
+		local it = K.PRE_ENABLE_ILLS[i]
+		pre_list[#pre_list + 1] = { it.menu, it.icon, true }
+	end
+	ui.enable_before_use = g_core:MultiSelect("arp_enable_before_use", pre_list, true)
+	ui.enable_before_use:Icon("\u{f0e7}")
+	ui.enable_before_use:ToolTip("arp_enable_before_use_tip")
+
+	ui.cancel_attack_bm = g_core:Switch("arp_cancel_attack_bm", true, "panorama/images/items/blade_mail_png.vtex_c")
+	ui.cancel_attack_bm:ToolTip("arp_cancel_attack_bm_tip")
+
+	-- Threshold group: strictly 2 main controls (HP Threshold + Automatic Calculation + calc gear!)
+	ui.hp_thr = g_thr:Slider("arp_hp_thr", 100, 1500, 300, "%d HP")
+	ui.hp_thr:Icon("\u{f004}")
+	ui.hp_thr:ToolTip("arp_hp_thr_tip")
+
 	ui.auto_thr = g_thr:Switch("arp_auto_thr", true, "\u{f201}")
 	ui.auto_thr:ToolTip("arp_auto_thr_tip")
-
-	ui.min_thr = g_thr:Slider("arp_min_thr", 120, 450, 220, "%d HP")
-	ui.min_thr:Icon("\u{f004}")
-	ui.min_thr:ToolTip("arp_min_thr_tip")
-
-	ui.max_thr = g_thr:Slider("arp_max_thr", 250, 750, 500, "%d HP")
+	local g_calc = ui.auto_thr:Gear("arp_gear_calc")
+	ui.max_thr = g_calc:Slider("arp_max_thr", 350, 1800, 1100, "%d HP")
 	ui.max_thr:Icon("\u{f21e}")
 	ui.max_thr:ToolTip("arp_max_thr_tip")
 
-	ui.margin = g_thr:Slider("arp_margin", 20, 220, 75, "+%d HP")
+	ui.margin = g_calc:Slider("arp_margin", 20, 300, 85, "+%d HP")
 	ui.margin:Icon("\u{f3ed}")
 	ui.margin:ToolTip("arp_margin_tip")
 
-	ui.radius = g_thr:Slider("arp_radius", 600, 1500, 1050, "%du")
+	ui.radius = g_calc:Slider("arp_radius", 600, 1500, 1100, "%du")
 	ui.radius:Icon("\u{f002}")
 	ui.radius:ToolTip("arp_radius_tip")
 
-	ui.hold_ms = g_thr:Slider("arp_hold_time", 400, 3000, 1400, "%d ms")
+	ui.hold_ms = g_calc:Slider("arp_hold_time", 400, 3000, 1400, "%d ms")
 	ui.hold_ms:Icon("\u{f017}")
 	ui.hold_ms:ToolTip("arp_hold_time_tip")
 
@@ -845,8 +1042,12 @@ do
 		ui.dot_sync:Disabled(not on)
 		ui.proj_sync:Disabled(not on)
 		ui.melee_sync:Disabled(not on)
+		ui.abuse_heals:Disabled(not on)
+		ui.abuse_shields:Disabled(not on)
+		ui.enable_before_use:Disabled(not on)
+		ui.cancel_attack_bm:Disabled(not on)
+		ui.hp_thr:Disabled(not on)
 		ui.auto_thr:Disabled(not on)
-		ui.min_thr:Disabled(not on)
 		ui.max_thr:Disabled(not auto_t)
 		ui.margin:Disabled(not auto_t)
 		ui.radius:Disabled(not auto_t)
@@ -882,15 +1083,26 @@ local state = {
 	last_game_time = nil,
 	last_scan_at = 0,
 	last_order_at = 0,
+	last_heal_at = 0,
+	last_shield_at = 0,
+	last_stop_at = 0,
 	last_enemy_near = false,
+	last_safe_off = false,
 	last_melee_dmg = 0,
-	last_melee_eta = math.huge,
+	last_total_burst = 0,
+	last_max_single = 0,
+	last_hero_cnt = 0,
+	want_atk_target = nil,
+	want_atk_until = 0,
+	pending_recast = nil,
 
 	-- Toggle FSM: nil | "need_re_on" | "watchdog_on"
 	toggle_fsm = nil,
 	toggle_off_at = 0,
 	toggle_on_at = 0,
+	toggle_off_clk = 0,
 	re_on_due_at = 0,
+	re_on_due_clk = 0,
 	watchdog_until = 0,
 	ramp_until = 0,
 	last_toggle_flash_at = 0,
@@ -1035,11 +1247,19 @@ function H.dbg(msg)
 end
 
 function H.armor_mult(me)
+	if NPC.GetArmorDamageMultiplier then
+		local m = NPC.GetArmorDamageMultiplier(me)
+		if m and m > 0 then return m end
+	end
 	local armor = (NPC.GetPhysicalArmorValue and NPC.GetPhysicalArmorValue(me, false)) or 0
 	return 1.0 - (0.06 * armor) / (1.0 + 0.06 * math.abs(armor))
 end
 
 function H.magic_mult(me)
+	if NPC.GetMagicalArmorDamageMultiplier then
+		local m = NPC.GetMagicalArmorDamageMultiplier(me)
+		if m and m > 0 then return H.clamp(m, 0.02, 2.5) end
+	end
 	local mr = (NPC.GetMagicalArmorValue and NPC.GetMagicalArmorValue(me)) or 0.25
 	return H.clamp(1.0 - mr, 0.05, 2.0)
 end
@@ -1107,8 +1327,13 @@ function H.can_toggle_now(me, armlet)
 end
 
 function H.send_armlet_toggle(me, armlet)
+	if not me or not armlet then return false end
+	if Ability and type(Ability.Toggle) == "function" then
+		Ability.Toggle(armlet, false, false, true, K.ORDER_ID)
+		return true
+	end
 	local pl = Players.GetLocal()
-	if not pl or not me or not armlet then return false end
+	if not pl then return false end
 	Player.PrepareUnitOrders(
 		pl,
 		Enum.UnitOrder.DOTA_UNIT_ORDER_CAST_TOGGLE,
@@ -1125,6 +1350,204 @@ function H.send_armlet_toggle(me, armlet)
 		false
 	)
 	return true
+end
+
+function H.issue_stop_attack(me, now)
+	if not me then return false end
+	if now and (now - state.last_stop_at) < 0.08 then return false end
+	local pl = Players.GetLocal()
+	if not pl then return false end
+	Player.PrepareUnitOrders(
+		pl,
+		Enum.UnitOrder.DOTA_UNIT_ORDER_STOP,
+		nil,
+		Vector(0, 0, 0),
+		nil,
+		Enum.PlayerOrderIssuer.DOTA_ORDER_ISSUER_PASSED_UNIT_ONLY,
+		me,
+		false,
+		false,
+		false,
+		true,
+		K.ORDER_ID,
+		false
+	)
+	if now then state.last_stop_at = now end
+	return true
+end
+
+function H.get_item_any(me, item_name, allow_neutral)
+	if not me or not item_name then return nil end
+	local it = NPC.GetItem(me, item_name, true)
+	if not it and allow_neutral and NPC.GetItemByIndex then
+		local ns = NPC.GetItemByIndex(me, 16)
+		if ns and Ability.GetName(ns) == item_name then
+			it = ns
+		end
+	end
+	if not it then return nil end
+	if Item.IsItemEnabled and not Item.IsItemEnabled(it) then return nil end
+	return it
+end
+
+function H.is_bottle_illusion(ab)
+	if not ab then return false end
+	if Bottle and type(Bottle.GetRuneType) == "function" then
+		local ok, rt = pcall(Bottle.GetRuneType, ab)
+		if ok and rt then
+			local illu_enum = Enum and Enum.RuneType and Enum.RuneType.DOTA_RUNE_ILLUSION or 2
+			if rt == illu_enum or rt == 2 then return true end
+		end
+	end
+	if Property and type(Property.GetInt) == "function" then
+		local ok, rt = pcall(Property.GetInt, ab, "m_iStoredRuneType")
+		if ok and rt == 2 then return true end
+	end
+	return false
+end
+
+function H.is_attack_target_eligible(me, target)
+	if not me or not target or not Entity.IsEntity(target) or not Entity.IsAlive(target) then
+		return false
+	end
+	if Entity.IsSameTeam(me, target) then return false end
+	if NPC.IsHero(target) or NPC.IsIllusion(target) then
+		return ui.auto_on_atk:Get()
+	end
+	if ui.auto_on_obj:Get() then
+		if NPC.IsTower(target) or NPC.IsBarracks(target) or (NPC.IsRoshan and NPC.IsRoshan(target)) then
+			return true
+		end
+		local cn = Entity.GetClassName(target)
+		if cn == "C_DOTA_BaseNPC_Fort" then
+			return true
+		end
+	end
+	return false
+end
+
+function H.find_blademail_target(me, max_range)
+	if not me then return nil end
+	local mp = Entity.GetAbsOrigin(me)
+	if not mp then return nil end
+	local near_h = Heroes.InRadius(mp, max_range, Entity.GetTeamNum(me), Enum.TeamType.TEAM_ENEMY)
+	if not near_h then return nil end
+	for i = 1, #near_h do
+		local h = near_h[i]
+		if h and Entity.IsAlive(h) and not Entity.IsDormant(h) then
+			if NPC.HasModifier(h, "modifier_item_blade_mail_reflect")
+				or NPC.HasModifier(h, "modifier_nyx_assassin_spiked_carapace") then
+				if H.is_facing_pos(me, Entity.GetAbsOrigin(h), 0.35) then
+					return h
+				end
+			end
+		end
+	end
+	return nil
+end
+
+function H.cast_self_item(me, it, tgt_mode)
+	if not me or not it then return false end
+	if tgt_mode == "self" then
+		if Ability and type(Ability.CastTarget) == "function" then
+			Ability.CastTarget(it, me, false, false, true, K.ORDER_ID)
+			return true
+		end
+	else
+		if Ability and type(Ability.CastNoTarget) == "function" then
+			Ability.CastNoTarget(it, false, false, true, K.ORDER_ID)
+			return true
+		end
+	end
+	return false
+end
+
+function H.try_abuse_shield(me, now, hp, thr, danger, threat_dmg, cd)
+	if not danger then return false end
+	if (now - state.last_shield_at) < 0.28 then return false end
+	if NPC.IsStunned(me) or NPC.HasState(me, Enum.ModifierState.MODIFIER_STATE_MUTED)
+		or NPC.HasState(me, Enum.ModifierState.MODIFIER_STATE_HEXED)
+		or NPC.HasState(me, Enum.ModifierState.MODIFIER_STATE_OUT_OF_GAME) then
+		return false
+	end
+
+	local on_cd = cd > 0.015 or now < state.ramp_until
+	local high_focus = state.last_hero_cnt >= 2 or state.last_total_burst >= 450
+	local need_bridge = on_cd and hp <= (thr + 140) and (threat_dmg >= (hp * 0.22) or hp <= math.max(320, thr * 0.80))
+	local lethal_now = (hp - threat_dmg) <= math.max(95, state.axe_dunk_floor) and hp <= math.max(thr + 180, 750)
+	local multi_burst = high_focus and hp <= thr and state.last_total_burst >= (hp * 0.72)
+	if not (need_bridge or lethal_now or multi_burst) then
+		return false
+	end
+
+	local by_menu = {}
+	for i = 1, #K.SHIELD_ITEMS do
+		by_menu[K.SHIELD_ITEMS[i].menu] = K.SHIELD_ITEMS[i]
+	end
+	local enabled = ui.abuse_shields:ListEnabled() or {}
+	local mana = NPC.GetMana(me) or 0
+	for i = 1, #enabled do
+		local info = by_menu[enabled[i]]
+		if info then
+			local it = H.get_item_any(me, info.item, info.neutral)
+			if it and Ability.IsReady(it) and (Ability.GetManaCost(it) or 0) <= mana then
+				if (not info.mod) or (not NPC.HasModifier(me, info.mod)) then
+					if H.cast_self_item(me, it, info.target) then
+						state.last_shield_at = now
+						H.dbg("Abuse Shield: " .. info.menu .. " HP=" .. tostring(hp))
+						return true
+					end
+				end
+			end
+		end
+	end
+	return false
+end
+
+function H.try_abuse_heal(me, now, hp, thr, danger, threat_dmg, cd)
+	if not danger or state.ice_blast_active then return false end
+	if (now - state.last_heal_at) < 0.25 then return false end
+	if NPC.IsStunned(me) or NPC.HasState(me, Enum.ModifierState.MODIFIER_STATE_MUTED)
+		or NPC.HasState(me, Enum.ModifierState.MODIFIER_STATE_HEXED)
+		or NPC.HasState(me, Enum.ModifierState.MODIFIER_STATE_OUT_OF_GAME) then
+		return false
+	end
+
+	local on_cd = cd > 0.015 or now < state.ramp_until
+	local lethal_floor = math.max(85, state.axe_dunk_floor)
+	local dying_in_cd = on_cd and ((hp - threat_dmg) <= lethal_floor or hp <= math.max(220, math.min(thr * 0.60, 420)))
+	local emergency = (hp - threat_dmg) <= 65 and hp <= math.max(360, thr * 0.78)
+	if not (dying_in_cd or emergency) then
+		return false
+	end
+
+	local by_menu = {}
+	for i = 1, #K.HEAL_ITEMS do
+		by_menu[K.HEAL_ITEMS[i].menu] = K.HEAL_ITEMS[i]
+	end
+	local enabled = ui.abuse_heals:ListEnabled() or {}
+	local mana = NPC.GetMana(me) or 0
+	for i = 1, #enabled do
+		local info = by_menu[enabled[i]]
+		if info then
+			-- Keep Cheese strictly for true near-death emergency!
+			local allow_item = (info.id ~= "cheese") or (hp <= 240 or (hp - threat_dmg) <= 45)
+			if allow_item then
+				local it = H.get_item_any(me, info.item, false)
+				if it and Ability.IsReady(it) and (Ability.GetManaCost(it) or 0) <= mana then
+					local charges = info.req_charges and ((Item.GetCurrentCharges and Item.GetCurrentCharges(it)) or 0) or 1
+					if charges > 0 then
+						if H.cast_self_item(me, it, info.target) then
+							state.last_heal_at = now
+							H.dbg("Abuse Heal: " .. info.menu .. " HP=" .. tostring(hp))
+							return true
+						end
+					end
+				end
+			end
+		end
+	end
+	return false
 end
 
 function H.check_builtin_conflict(now)
@@ -1199,17 +1622,23 @@ end
 
 function H.scan_threats(me, now, force_scan)
 	local hp = Entity.GetHealth(me) or 0
-	-- Throttle heavy threat scan to 0.05s when healthy and not forced (keeps FPS maxed!)
-	if (not force_scan) and hp > (state.dyn_thr + 220) and (now - state.last_scan_at) < 0.05 then
-		return state.last_enemy_near, state.last_melee_dmg, state.last_melee_eta
+	-- Throttle heavy threat scan slightly only when far above threshold
+	if (not force_scan) and hp > (state.dyn_thr + 280) and (now - state.last_scan_at) < 0.04 then
+		return state.last_enemy_near, state.last_melee_dmg, state.last_melee_eta, state.last_safe_off
 	end
 	state.last_scan_at = now
 
 	local mp = Entity.GetAbsOrigin(me)
-	if not mp then return false, 0, math.huge end
+	if not mp then return false, 0, math.huge, false end
 
-	local scan_r = ui.radius:Get() or 1050
+	local scan_r = ui.radius:Get() or 1100
 	local ping = H.ping()
+	local ping_out = (NetChannel and NetChannel.GetLatency and NetChannel.GetLatency(Enum.Flow.FLOW_OUTGOING)) or (ping * 0.5)
+	local ping_in = (NetChannel and NetChannel.GetLatency and NetChannel.GetLatency(Enum.Flow.FLOW_INCOMING)) or (ping * 0.5)
+	local frame_dt = (GlobalVars and GlobalVars.GetAbsFrameTime and GlobalVars.GetAbsFrameTime()) or 0.016
+	local tick_dt = (GlobalVars and GlobalVars.GetIntervalPerTick and GlobalVars.GetIntervalPerTick()) or K.TICK_SEC
+	local toggle_win = H.clamp((ui.pipeline:Get() and (tick_dt + frame_dt + ping_out * 0.5) or (ping_out + ping_in + tick_dt + frame_dt)) + 0.02, 0.04, 0.45)
+
 	local arm_m = H.armor_mult(me)
 	local mag_m = H.magic_mult(me)
 	local threats = {}
@@ -1219,6 +1648,52 @@ function H.scan_threats(me, now, force_scan)
 	local melee_incoming_dmg = 0
 	local melee_min_eta = math.huge
 	local enemy_near = false
+	local safe_for_off = true
+	local hero_cnt = 0
+	local seen_idx = {}
+
+	local function eval_ability_dmg(ab, an)
+		local raw_s = 0
+		local key = K.ABILITY_DMG[an]
+		if key then
+			raw_s = Ability.GetLevelSpecialValueFor(ab, key) or 0
+		end
+		if raw_s <= 0 then
+			local dc = K.DANGEROUS_CASTS[an]
+			if dc and dc.dmg_key then
+				raw_s = Ability.GetLevelSpecialValueFor(ab, dc.dmg_key) or 0
+			end
+		end
+		if raw_s <= 0 and Ability.GetDamage then
+			raw_s = Ability.GetDamage(ab) or 0
+		end
+		if raw_s <= 0 then
+			for k = 1, #K.DMG_KEYS do
+				local v = Ability.GetLevelSpecialValueFor(ab, K.DMG_KEYS[k])
+				if v and v > raw_s then
+					raw_s = v
+				end
+			end
+		end
+		if raw_s <= 0 then
+			local dc = K.DANGEROUS_CASTS[an]
+			if dc then raw_s = dc.base or 0 end
+		end
+		if raw_s <= 0 then return 0 end
+
+		local dmg_t = Ability.GetDamageType and Ability.GetDamageType(ab)
+		if Enum and Enum.DamageTypes then
+			if dmg_t == Enum.DamageTypes.DAMAGE_TYPE_PURE then
+				return raw_s
+			elseif dmg_t == Enum.DamageTypes.DAMAGE_TYPE_PHYSICAL then
+				return raw_s * arm_m
+			end
+		end
+		local dc = K.DANGEROUS_CASTS[an]
+		if dc and dc.kind == "pure" then return raw_s end
+		if dc and dc.kind == "phys" then return raw_s * arm_m end
+		return raw_s * mag_m
+	end
 
 	-- 1. Scan Heroes, Illusions, Creeps, Summons & Roshan
 	local units = Entity.GetUnitsInRadius and Entity.GetUnitsInRadius(me, scan_r, Enum.TeamType.TEAM_ENEMY) or nil
@@ -1229,91 +1704,167 @@ function H.scan_threats(me, now, force_scan)
 		for i = 1, #units do
 			local u = units[i]
 			if u and Entity.IsAlive(u) and not Entity.IsDormant(u) and not Entity.IsSameTeam(me, u) then
-				local up = Entity.GetAbsOrigin(u)
-				if up then
-					local d = H.dist2d(mp, up)
-					if d <= scan_r then
-						local is_hero = NPC.IsHero(u)
-						local is_illu = NPC.IsIllusion(u)
-						local is_tower = NPC.IsTower(u)
-						local is_rosh = NPC.IsRoshan and NPC.IsRoshan(u)
-						local atk_r = (NPC.GetAttackRange(u) or 150) + (NPC.GetAttackRangeBonus(u) or 0) + 90
+				local idx = Entity.GetIndex(u)
+				if not seen_idx[idx] then
+					seen_idx[idx] = true
+					local up = Entity.GetAbsOrigin(u)
+					if up then
+						local d = H.dist2d(mp, up)
+						if d <= scan_r then
+							local is_hero = NPC.IsHero(u)
+							local is_illu = NPC.IsIllusion(u)
+							local is_tower = NPC.IsTower(u)
+							local is_rosh = NPC.IsRoshan and NPC.IsRoshan(u)
+							local atk_r = (NPC.GetAttackRange(u) or 150) + (NPC.GetAttackRangeBonus(u) or 0) + 95
+							local aps = (NPC.GetAttacksPerSecond and NPC.GetAttacksPerSecond(u)) or 1.0
 
-						-- Physical hit damage (mitigated)
-						local raw_atk = (NPC.GetTrueMaximumDamage and NPC.GetTrueMaximumDamage(u)) or 65
-						if is_illu then raw_atk = raw_atk * 0.38 end
-						local phys_hit = raw_atk * arm_m
+							local raw_atk = (NPC.GetTrueMaximumDamage and NPC.GetTrueMaximumDamage(u)) or 68
+							if is_illu then raw_atk = raw_atk * 0.42 end
+							local phys_hit = raw_atk * arm_m
 
-						local can_hit_soon = (d <= atk_r + 120)
-						local attacking_me = NPC.IsAttacking(u) and d <= (atk_r + 60) and H.is_facing_pos(u, mp, 0.55)
-						if is_hero or is_tower or is_rosh or attacking_me or d <= 450 then
-							enemy_near = true
-						end
-						if attacking_me then
-							state.last_combat_at = now
-							-- Active melee attack damage tracking (no static ETA deadlock!)
-							if not NPC.IsRanged(u) and ui.melee_sync:Get() then
-								melee_incoming_dmg = melee_incoming_dmg + phys_hit
-							end
-						end
-
-						-- Hero spell burst potential if within range
-						local spell_burst = 0
-						if is_hero and not is_illu then
-							for s = 0, 5 do
-								local ab = NPC.GetAbilityByIndex(u, s)
-								if ab and Ability.GetLevel(ab) > 0 and Ability.GetCooldown(ab) <= 0.4 then
-									local an = Ability.GetName(ab)
-									local info = an and K.DANGEROUS_CASTS[an]
-									if info and d <= (info.range + 150) then
-										local raw_s = (info.dmg_key and Ability.GetLevelSpecialValueFor(ab, info.dmg_key)) or info.base
-										if not raw_s or raw_s <= 0 then raw_s = info.base end
-										local mit_s = (info.kind == "pure") and raw_s or (info.kind == "magic" and (raw_s * mag_m) or (raw_s * arm_m))
-										if mit_s > spell_burst then spell_burst = mit_s end
-
-										-- Live cast-phase detection!
-										if ui.melee_sync:Get() and Ability.IsInAbilityPhase(ab) and H.is_facing_pos(u, mp, 0.55) then
-											local cp = Ability.GetCastPoint(ab) or 0.30
-											local ckey = Entity.GetIndex(u) .. "_" .. an
-											if not state.cast_threats[ckey] then
-												state.cast_threats[ckey] = {
-													unit = u,
-													name = an,
-													dmg = mit_s,
-													hit_at = now + cp,
-													expire_at = now + cp + 0.25,
-												}
+							-- Factor enemy crits / attack nukes (PA, WK, CK, Jugg, Tusk, Mars, MK, Daedalus/Crystalys)
+							local burst_atk = phys_hit
+							if is_hero and not is_illu then
+								local max_crit_mult = 1.0
+								local extra_flat = 0
+								for s = 0, 10 do
+									local ab = NPC.GetAbilityByIndex(u, s)
+									if ab and Ability.GetLevel(ab) > 0 then
+										local an = Ability.GetName(ab)
+										if an then
+											local ck = K.CRIT_ABILITIES[an]
+											if ck and Ability.GetCooldown(ab) <= 0.4 then
+												local cm = (Ability.GetLevelSpecialValueFor(ab, ck) or 100) / 100.0
+												if cm > max_crit_mult then max_crit_mult = cm end
+											end
+											local ank = K.ATTACK_NUKES[an]
+											if ank and Ability.GetCooldown(ab) <= 0.4 then
+												if ank.crit then
+													local cm = (Ability.GetLevelSpecialValueFor(ab, ank.crit) or 100) / 100.0
+													if cm > max_crit_mult then max_crit_mult = cm end
+												end
+												if ank.flat then
+													local fl = Ability.GetLevelSpecialValueFor(ab, ank.flat) or 0
+													if fl > extra_flat then extra_flat = fl end
+												end
 											end
 										end
 									end
 								end
+								for c_item, c_key in pairs(K.CRIT_ITEMS) do
+									local cit = NPC.GetItem(u, c_item, true)
+									if cit then
+										local cm = (Ability.GetSpecialValueFor and Ability.GetSpecialValueFor(cit, c_key) or 175) / 100.0
+										if cm > max_crit_mult then max_crit_mult = cm end
+									end
+								end
+								burst_atk = (raw_atk * max_crit_mult + extra_flat) * arm_m
 							end
-						end
 
-						local unit_threat = 0
-						if is_hero and not is_illu then
-							if can_hit_soon then
-								unit_threat = phys_hit + (spell_burst * 0.55)
-							elseif spell_burst > 0 then
-								unit_threat = spell_burst * 0.65
+							local can_hit_soon = (d <= atk_r + 180)
+							local attacking_me = NPC.IsAttacking(u) and d <= (atk_r + 80) and H.is_facing_pos(u, mp, 0.45)
+							if is_hero or is_tower or is_rosh or attacking_me or d <= 520 then
+								safe_for_off = false
 							end
-						elseif is_tower or is_rosh then
-							if can_hit_soon then unit_threat = phys_hit * 1.15 end
-						elseif is_illu then
-							if can_hit_soon then unit_threat = phys_hit end
-						else
-							-- Lane/neutral creeps only count if actually close/attacking
-							if attacking_me or d <= 260 then
-								unit_threat = phys_hit * 0.75
+							if is_hero or is_tower or is_rosh or attacking_me or d <= 420 then
+								enemy_near = true
 							end
-						end
+							if attacking_me then
+								state.last_combat_at = now
+								if not NPC.IsRanged(u) and ui.melee_sync:Get() then
+									melee_incoming_dmg = melee_incoming_dmg + burst_atk
+								end
+							end
 
-						if unit_threat >= 20 then
-							total_burst = total_burst + (attacking_me and unit_threat or (unit_threat * 0.65))
-							if unit_threat > max_single then max_single = unit_threat end
-							if is_hero or is_tower or is_rosh then
-								local label = is_tower and "Tower" or (is_rosh and "Roshan" or (NPC.GetUnitName(u) or "Hero"):gsub("^npc_dota_hero_", ""))
-								threats[#threats + 1] = { name = label, dmg = math.floor(unit_threat + 0.5), active = attacking_me }
+							-- Hero spell burst potential across slots 0..23 + Dagons
+							local best_spell1, best_spell2 = 0, 0
+							if is_hero and not is_illu then
+								hero_cnt = hero_cnt + 1
+								for s = 0, 23 do
+									local ab = NPC.GetAbilityByIndex(u, s)
+									if ab and Ability.GetLevel(ab) > 0 and Ability.GetCooldown(ab) <= 0.45 then
+										local an = Ability.GetName(ab)
+										if an then
+											if an == "axe_culling_blade" and ui.anti_axe:Get() then
+												local lvl = H.clamp(Ability.GetLevel(ab), 1, 3)
+												local dunk = Ability.GetLevelSpecialValueFor(ab, "damage") or K.AXE_DUNK_THR[lvl] or 350
+												local c_rng = (Ability.GetCastRange and Ability.GetCastRange(ab)) or 175
+												if d <= math.max(550, c_rng + 350) then
+													local af = dunk + 65 + (ping * 260)
+													if af > axe_floor then axe_floor = af end
+												end
+											else
+												local info = K.DANGEROUS_CASTS[an]
+												local c_rng = (Ability.GetCastRange and Ability.GetCastRange(ab)) or (info and info.range) or 0
+												if c_rng <= 0 and info then c_rng = info.range or 700 end
+												local eff_rng = math.max(280, c_rng + 200)
+												if d <= eff_rng then
+													local mit_s = eval_ability_dmg(ab, an)
+													if mit_s >= 40 then
+														if mit_s > best_spell1 then
+															best_spell2 = best_spell1
+															best_spell1 = mit_s
+														elseif mit_s > best_spell2 then
+															best_spell2 = mit_s
+														end
+														if ui.melee_sync:Get() and Ability.IsInAbilityPhase(ab) and H.is_facing_pos(u, mp, 0.45) then
+															local cp = Ability.GetCastPoint(ab) or 0.30
+															local ckey = idx .. "_" .. an
+															if not state.cast_threats[ckey] then
+																state.cast_threats[ckey] = {
+																	unit = u,
+																	name = an,
+																	dmg = mit_s,
+																	hit_at = now + cp,
+																	expire_at = now + cp + 0.25,
+																}
+															end
+														end
+													end
+												end
+											end
+										end
+									end
+								end
+								for dg = 1, #K.DAGONS do
+									local dab = NPC.GetItem(u, K.DAGONS[dg], true)
+									if dab and Ability.IsReady(dab) and d <= 900 then
+										local d_raw = Ability.GetSpecialValueFor and Ability.GetSpecialValueFor(dab, "damage") or (300 + dg * 100)
+										local d_mit = d_raw * mag_m
+										if d_mit > best_spell1 then
+											best_spell2 = best_spell1
+											best_spell1 = d_mit
+										elseif d_mit > best_spell2 then
+											best_spell2 = d_mit
+										end
+									end
+								end
+							end
+
+							local spell_combo = best_spell1 + (best_spell2 * 0.55)
+							local unit_threat = 0
+							if is_hero and not is_illu then
+								local multi_hits = math.max(1.0, math.min(2.6, aps * (toggle_win + 0.38)))
+								local atk_threat = can_hit_soon and (burst_atk * (attacking_me and multi_hits or (multi_hits * 0.72))) or 0
+								unit_threat = atk_threat + (spell_combo * (attacking_me and 0.90 or 0.72))
+							elseif is_tower or is_rosh then
+								if can_hit_soon or d <= 860 then unit_threat = phys_hit * 1.20 end
+							elseif is_illu then
+								if can_hit_soon then unit_threat = phys_hit * math.max(1.0, aps * 0.55) end
+							else
+								if attacking_me or d <= 260 then
+									unit_threat = phys_hit * 0.80
+								end
+							end
+
+							if unit_threat >= 18 then
+								local contrib = attacking_me and unit_threat or (unit_threat * ((is_hero or is_tower or is_rosh) and 0.78 or 0.55))
+								total_burst = total_burst + contrib
+								if unit_threat > max_single then max_single = unit_threat end
+								if is_hero or is_tower or is_rosh then
+									local label = is_tower and "Tower" or (is_rosh and "Roshan" or (NPC.GetUnitName(u) or "Hero"):gsub("^npc_dota_hero_", ""))
+									threats[#threats + 1] = { name = label, dmg = math.floor(unit_threat + 0.5), active = attacking_me }
+								end
 							end
 						end
 					end
@@ -1322,18 +1873,25 @@ function H.scan_threats(me, now, force_scan)
 		end
 	end
 
-	-- 2. Also scan enemy Towers specifically (in case Entity.GetUnitsInRadius omits buildings)
+	-- 2. Scan enemy Towers specifically if missed
 	if NPCs and type(NPCs.InRadius) == "function" then
-		local npcs = NPCs.InRadius(mp, 900, Entity.GetTeamNum(me), Enum.TeamType.TEAM_ENEMY)
+		local npcs = NPCs.InRadius(mp, 920, Entity.GetTeamNum(me), Enum.TeamType.TEAM_ENEMY)
 		if npcs then
 			for i = 1, #npcs do
 				local n = npcs[i]
 				if n and Entity.IsAlive(n) and NPC.IsTower(n) then
+					local idx = Entity.GetIndex(n)
 					local d = H.dist2d(mp, Entity.GetAbsOrigin(n))
-					if d <= 860 then
+					if d <= 880 then
 						enemy_near = true
-						local t_dmg = ((NPC.GetTrueMaximumDamage and NPC.GetTrueMaximumDamage(n)) or 110) * arm_m
-						if t_dmg > max_single then max_single = t_dmg end
+						safe_for_off = false
+						if not seen_idx[idx] then
+							seen_idx[idx] = true
+							local t_dmg = ((NPC.GetTrueMaximumDamage and NPC.GetTrueMaximumDamage(n)) or 115) * arm_m
+							total_burst = total_burst + t_dmg
+							if t_dmg > max_single then max_single = t_dmg end
+							threats[#threats + 1] = { name = "Tower", dmg = math.floor(t_dmg + 0.5), active = NPC.IsAttacking(n) }
+						end
 					end
 				end
 			end
@@ -1347,23 +1905,28 @@ function H.scan_threats(me, now, force_scan)
 		state.top_threats[i] = threats[i]
 	end
 	state.axe_dunk_floor = axe_floor
+	state.last_hero_cnt = hero_cnt
+	state.last_total_burst = total_burst
+	state.last_max_single = max_single
 
-	-- 4. Compute Dynamic Auto-Threshold with smooth decay
-	local min_t = ui.min_thr:Get() or 220
+	-- 4. Compute Dynamic 1v1-5v1 Auto-Threshold from user's configured HP threshold!
+	local base_t = ui.hp_thr:Get() or 300
 	if ui.huskar_mode:Get() and NPC.GetUnitName(me) == "npc_dota_hero_huskar" then
-		min_t = math.max(120, min_t - 60)
+		base_t = math.max(120, base_t - 70)
 	end
-	local max_t = math.max(min_t, ui.max_thr:Get() or 500)
-	local margin = ui.margin:Get() or 75
+	local max_t = math.max(base_t, ui.max_thr:Get() or 1100)
+	local margin = ui.margin:Get() or 85
 
 	local raw_thr
 	if ui.auto_thr:Get() then
-		local dot_pad = state.dot_active and (35 + state.dot_count * 25) or 0
-		local ping_pad = math.floor(ping * 350)
-		local calc = math.max(max_single, total_burst * 0.72) + margin + dot_pad + ping_pad
-		raw_thr = H.clamp(math.floor(calc + 0.5), min_t, max_t)
+		local dot_pad = state.dot_active and (35 + state.dot_count * 28) or 0
+		local ping_pad = math.floor(ping * 360)
+		local multi_mult = (hero_cnt >= 4 and 1.05) or (hero_cnt >= 2 and 0.90) or 0.78
+		local threat_val = math.max(max_single * 1.02, total_burst * multi_mult)
+		local calc = math.max(base_t, math.floor(base_t * 0.45 + threat_val + margin + dot_pad + ping_pad + 0.5))
+		raw_thr = H.clamp(calc, base_t, max_t)
 	else
-		raw_thr = min_t
+		raw_thr = base_t
 	end
 	if axe_floor > 0 then
 		raw_thr = math.max(raw_thr, math.min(max_t + 120, axe_floor))
@@ -1383,18 +1946,21 @@ function H.scan_threats(me, now, force_scan)
 		end
 	end
 
-	-- 5. Compute Survival Chance % (accounts for ping, DoT speed, burst vs 550 HP gain, Ice Blast)
+	-- 5. Compute Survival Chance %
 	if state.ice_blast_active then
 		state.survival_pct = 5
 	else
 		local risk = 0
 		if state.dot_active then
-			risk = risk + (state.dot_fastest_iv <= 0.25 and 42 or (state.dot_fastest_iv <= 0.55 and 22 or 10))
+			risk = risk + (state.dot_fastest_iv <= 0.25 and 40 or (state.dot_fastest_iv <= 0.55 and 20 or 10))
 			risk = risk + math.max(0, state.dot_count - 1) * 8
 		end
-		risk = risk + math.max(0, (ping - 0.04) * 180)
+		risk = risk + math.max(0, (ping - 0.04) * 165)
 		if total_burst > 480 then
-			risk = risk + math.min(35, (total_burst - 480) * 0.08)
+			risk = risk + math.min(38, (total_burst - 480) * 0.065)
+		end
+		if hero_cnt >= 3 then
+			risk = risk + (hero_cnt - 2) * 7
 		end
 		if not ui.pipeline:Get() then
 			risk = risk + math.floor(ping * 120)
@@ -1405,7 +1971,8 @@ function H.scan_threats(me, now, force_scan)
 	state.last_enemy_near = enemy_near
 	state.last_melee_dmg = melee_incoming_dmg
 	state.last_melee_eta = melee_min_eta
-	return enemy_near, melee_incoming_dmg, melee_min_eta
+	state.last_safe_off = safe_for_off
+	return enemy_near, melee_incoming_dmg, melee_min_eta, safe_for_off
 end
 
 function H.update_projectiles_and_casts(me, now)
@@ -1533,13 +2100,14 @@ end
 -- ============================================================================
 function H.start_abuse_toggle(me, armlet, is_on, now, reason)
 	if not H.can_toggle_now(me, armlet) then return false end
+	local clk = os.clock()
 
 	if not is_on then
 		-- Armlet is OFF -> single instant toggle ON (+550 HP!)
 		if H.send_armlet_toggle(me, armlet) then
 			state.toggle_fsm = "watchdog_on"
 			state.toggle_on_at = now
-			state.ramp_until = now + K.RAMP_TIME + 0.02
+			state.ramp_until = now + K.RAMP_TIME - 0.01
 			state.watchdog_until = now + H.ping() + 0.14
 			state.last_order_at = now
 			state.last_toggle_flash_at = now
@@ -1556,51 +2124,53 @@ function H.start_abuse_toggle(me, armlet, is_on, now, reason)
 		return false
 	end
 
-	-- NEVER turn OFF while 0.60s toggle cooldown is still active (would trap you at 1 HP!)
+	-- NEVER turn OFF while 0.60s toggle cooldown is still active
 	local cd = Ability.GetCooldown(armlet) or 0
 	if cd > 0.01 or now < state.ramp_until then
 		return false
 	end
 
-	-- Send OFF now, schedule 1-tick pipelined ON!
+	-- Send OFF now, schedule exact 1-tick (31ms os.clock) pipelined ON!
 	if H.send_armlet_toggle(me, armlet) then
 		state.toggle_fsm = "need_re_on"
 		state.toggle_off_at = now
-		state.re_on_due_at = ui.pipeline:Get() and (now + K.TICK_SEC) or (now + H.ping() + 0.03)
+		state.toggle_off_clk = clk
+		local gap_s = ui.pipeline:Get() and K.TICK_SEC or (H.ping() + 0.03)
+		state.re_on_due_at = now + gap_s
+		state.re_on_due_clk = clk + gap_s
 		state.last_order_at = now
 		state.last_toggle_flash_at = now
 		state.last_toggle_reason = reason or "ABUSE"
-		H.dbg("Armlet OFF->ON start [" .. tostring(reason) .. "] HP=" .. tostring(Entity.GetHealth(me)) .. " thr=" .. tostring(state.dyn_thr))
+		H.dbg("Armlet OFF->ON [" .. tostring(reason) .. "] HP=" .. tostring(Entity.GetHealth(me)) .. " thr=" .. tostring(state.dyn_thr))
 		return true
 	end
 	return false
 end
 
 function H.tick_toggle_fsm(me, armlet, is_on, now)
+	local clk = os.clock()
 	if state.toggle_fsm == "need_re_on" then
-		-- Re-enable Armlet as soon as 1 server tick passed (pipeline) OR server already confirmed OFF!
-		if (not is_on) or (ui.pipeline:Get() and now >= state.re_on_due_at) then
+		-- Re-enable Armlet as soon as 1 server tick (os.clock) passed OR server already confirmed OFF!
+		if (not is_on) or (ui.pipeline:Get() and clk >= state.re_on_due_clk) then
 			if H.can_toggle_now(me, armlet) then
 				if H.send_armlet_toggle(me, armlet) then
 					state.toggle_fsm = "watchdog_on"
 					state.toggle_on_at = now
-					state.ramp_until = now + K.RAMP_TIME + 0.02
+					state.ramp_until = now + K.RAMP_TIME - 0.01
 					state.watchdog_until = now + H.ping() + 0.14
 					state.last_order_at = now
-					H.dbg("Armlet RE-ON sent (+33ms pipeline)")
+					H.dbg("Armlet RE-ON sent (+30ms pipeline)")
 				end
 			end
 			return true
 		end
-		-- Timeout safety (never get stuck in need_re_on)
-		if (now - state.toggle_off_at) > 0.30 then
+		if (clk - state.toggle_off_clk) > 0.28 then
 			state.toggle_fsm = "watchdog_on"
-			state.watchdog_until = now + 0.20
+			state.watchdog_until = now + 0.18
 		end
 		return true
 	elseif state.toggle_fsm == "watchdog_on" then
-		-- Wait for server to reflect ON, and if a micro-stun swallowed the ON order, immediately re-send ON!
-		if is_on and (now - state.toggle_on_at) >= (H.ping() + 0.04) then
+		if is_on and (now - state.toggle_on_at) >= (H.ping() + 0.03) then
 			state.toggle_fsm = nil
 			return false
 		end
@@ -1608,8 +2178,8 @@ function H.tick_toggle_fsm(me, armlet, is_on, now)
 			if (not is_on) and H.can_toggle_now(me, armlet) and (Ability.GetCooldown(armlet) or 0) <= 0.01 then
 				H.send_armlet_toggle(me, armlet)
 				state.toggle_on_at = now
-				state.ramp_until = now + K.RAMP_TIME + 0.02
-				state.watchdog_until = now + H.ping() + 0.16
+				state.ramp_until = now + K.RAMP_TIME - 0.01
+				state.watchdog_until = now + H.ping() + 0.15
 				H.dbg("Armlet Watchdog: recovered stuck-OFF -> ON!")
 				return true
 			end
@@ -1622,21 +2192,20 @@ end
 
 -- Check if this exact moment is safe to execute OFF->ON without dying in the 33ms gap
 function H.is_safe_toggle_window(me, hp, is_on, now, proj_eta, proj_dmg)
-	-- Turning ON from OFF is ALWAYS safe!
 	if not is_on then return true end
 
 	local ping = H.ping()
 	local gap = ui.pipeline:Get() and (K.TICK_SEC + 0.025) or (ping * 1.6 + 0.04)
 
 	-- 1. Projectile timing check: only delay for a REAL flying survivable shot right about to land
-	if ui.proj_sync:Get() and proj_eta > 0.00 and proj_eta < (gap + 0.05) and proj_dmg > 15 then
+	if ui.proj_sync:Get() and proj_eta > 0.00 and proj_eta < (gap + 0.045) and proj_dmg > 18 then
 		if (hp - proj_dmg) > 45 then
 			return false
 		end
 	end
 
-	-- 2. DoT tick-sync check: only delay briefly if a slower DoT tick is imminent and HP > 140
-	if ui.dot_sync:Get() and state.dot_active and hp > 140 then
+	-- 2. DoT tick-sync check: only delay briefly if a slower DoT tick is imminent and HP > 135
+	if ui.dot_sync:Get() and state.dot_active and hp > 135 then
 		local iv = math.min(state.dot_fastest_iv, state.dot_measured_iv)
 		if iv >= 0.45 then
 			local since_tick = now - state.last_dot_tick_at
@@ -1665,30 +2234,50 @@ function H.run_armlet_logic(me, armlet, now)
 		return
 	end
 
-	-- 1. Track live DoTs, HP drops, projectiles, casts & threats
+	-- 1. Track live DoTs, HP drops, projectiles, casts & 1v1-5v1 threats
 	H.update_dots_and_hp(me, now)
 	local any_proj, proj_eta, proj_dmg, total_soon_dmg = H.update_projectiles_and_casts(me, now)
-	local enemy_near, melee_dmg = H.scan_threats(me, now, any_proj or hp <= (state.dyn_thr + 220))
+	local enemy_near, melee_dmg, _, safe_for_off = H.scan_threats(me, now, any_proj or hp <= (state.dyn_thr + 280))
 	local thr = state.dyn_thr
+	local in_danger = enemy_near or any_proj or state.dot_active or ((now - state.last_damage_at) <= 2.6)
+	local threat_dmg = math.max(total_soon_dmg, melee_dmg, state.last_hero_cnt >= 3 and state.last_total_burst * 0.45 or 0)
 
-	-- 2. Emergency / Lethal Incoming Projectile, Cast or Melee Attack
+	-- 1.5 Blade Mail / Spiked Carapace attack cancel protection when abusing
+	if ui.cancel_attack_bm:Get() and (NPC.IsAttacking(me) or (state.want_atk_target and now < state.want_atk_until)) then
+		local atk_r = (NPC.GetAttackRange(me) or 150) + (NPC.GetAttackRangeBonus(me) or 0) + 180
+		local bm = H.find_blademail_target(me, atk_r)
+		if bm then
+			local my_raw = (NPC.GetTrueMaximumDamage and NPC.GetTrueMaximumDamage(me)) or 110
+			local reflect_est = my_raw * H.armor_mult(me) * 0.85
+			if hp <= math.max(thr + 140, 580) or (hp - reflect_est) <= math.max(110, thr) or is_on and cd > 0.01 then
+				state.want_atk_target = nil
+				H.issue_stop_attack(me, now)
+				H.dbg("Cancel Attack: Enemy Blade Mail active! HP=" .. tostring(hp))
+			end
+		end
+	end
+
+	-- 2. Shield & Heal Bridging (during Armlet 0.60s CD or massive 1v5 focus!)
+	H.try_abuse_shield(me, now, hp, thr, in_danger, threat_dmg, cd)
+	H.try_abuse_heal(me, now, hp, thr, in_danger, threat_dmg, cd)
+
+	-- 3. Emergency / Lethal Incoming Projectile, Cast or Melee Attack
 	local lead = (ui.pipeline:Get() and 0.16 or (0.14 + ping)) + ping
+	local fatal_floor = math.max(45, state.axe_dunk_floor)
 	if ui.proj_sync:Get() and any_proj and total_soon_dmg > 0 then
 		local post_hp = hp - total_soon_dmg
-		-- Case A: Armlet is OFF and hit drops us below threshold -> INSTANT ON!
-		if (not is_on) and proj_eta <= (lead + 0.25) and post_hp <= thr then
+		-- Armlet is OFF -> instant ON if hit drops below threshold!
+		if (not is_on) and proj_eta <= (lead + 0.28) and post_hp <= thr then
 			if H.start_abuse_toggle(me, armlet, false, now, "PROJ_ON") then return end
 		end
-		-- Case B: Armlet is ON and incoming hit would KILL us (or drop below Axe dunk!) -> toggle early enough to gain HP!
-		local fatal_floor = math.max(45, state.axe_dunk_floor)
-		if is_on and cd <= 0.01 and now >= state.ramp_until and post_hp <= fatal_floor then
-			if proj_eta >= (K.TICK_SEC + 0.04) and proj_eta <= (lead + 0.35) then
+		-- Armlet is ON -> OFF->ON only when hp < 548 (otherwise OFF->ON yields 0 HP!)
+		if is_on and hp < 548 and cd <= 0.01 and now >= state.ramp_until and post_hp <= fatal_floor then
+			if proj_eta >= (K.TICK_SEC + 0.03) and proj_eta <= (lead + 0.35) then
 				if H.start_abuse_toggle(me, armlet, true, now, "LETHAL_PROJ") then return end
 			end
 		end
 	end
-	if is_on and melee_dmg > 0 and cd <= 0.01 and now >= state.ramp_until then
-		local fatal_floor = math.max(45, state.axe_dunk_floor)
+	if is_on and hp < 548 and melee_dmg > 0 and cd <= 0.01 and now >= state.ramp_until then
 		if (hp - melee_dmg) <= fatal_floor then
 			if H.is_safe_toggle_window(me, hp, true, now, proj_eta, proj_dmg) then
 				if H.start_abuse_toggle(me, armlet, true, now, "LETHAL_MELEE") then return end
@@ -1696,48 +2285,55 @@ function H.run_armlet_logic(me, armlet, now)
 		end
 	end
 
-	-- 3. Always-On Automatic HP Threshold Abuse (just like standard Armlet Abuse!)
-	local in_danger = enemy_near or any_proj or state.dot_active or ((now - state.last_damage_at) <= 3.0)
-	if hp <= thr then
-		if not is_on then
-			if in_danger and H.start_abuse_toggle(me, armlet, false, now, "LOW_HP_ON") then
+	-- 4. Always-On Automatic HP Threshold Abuse (respects real 550 HP Armlet cap so never zero-gain toggles at 800+ HP!)
+	local off_on_cap = (state.last_hero_cnt >= 3 or state.last_total_burst >= 480) and 530 or 510
+	local toggle_thr = math.min(thr, off_on_cap)
+	if not is_on then
+		if in_danger and hp <= thr and H.start_abuse_toggle(me, armlet, false, now, "LOW_HP_ON") then
+			return
+		end
+	elseif hp <= toggle_thr and in_danger and cd <= 0.01 and now >= state.ramp_until then
+		if H.is_safe_toggle_window(me, hp, true, now, proj_eta, proj_dmg) then
+			if H.start_abuse_toggle(me, armlet, true, now, "THR_" .. tostring(thr)) then
 				return
-			end
-		elseif cd <= 0.01 and now >= state.ramp_until then
-			if H.is_safe_toggle_window(me, hp, true, now, proj_eta, proj_dmg) then
-				if H.start_abuse_toggle(me, armlet, true, now, "THR_" .. tostring(thr)) then
-					return
-				end
 			end
 		end
 	end
 
-	-- 5. Smart Auto-ON when attacking Heroes / Roshan / Towers
-	if (not is_on) and (ui.auto_on_atk:Get() or ui.auto_on_obj:Get()) and NPC.IsAttacking(me) and (now - state.last_order_at) >= 0.15 then
-		local mp = Entity.GetAbsOrigin(me)
-		local atk_r = (NPC.GetAttackRange(me) or 150) + (NPC.GetAttackRangeBonus(me) or 0) + 140
+	-- 5. Smart Combat Auto-ON (attack orders, attack animations & live swinging at Heroes / Roshan / Towers)
+	if (not is_on) and (ui.auto_on_atk:Get() or ui.auto_on_obj:Get()) and (now - state.last_order_at) >= 0.12 then
 		local want_on = false
-		if ui.auto_on_atk:Get() then
-			local near_h = Heroes.InRadius(mp, atk_r, Entity.GetTeamNum(me), Enum.TeamType.TEAM_ENEMY)
-			if near_h then
-				for i = 1, #near_h do
-					local h = near_h[i]
-					if h and Entity.IsAlive(h) and not Entity.IsDormant(h) and H.is_facing_pos(me, Entity.GetAbsOrigin(h), 0.72) then
-						want_on = true
-						break
+		local atk_r = (NPC.GetAttackRange(me) or 150) + (NPC.GetAttackRangeBonus(me) or 0) + 170
+		local mp = Entity.GetAbsOrigin(me)
+		if state.want_atk_target and now < state.want_atk_until and H.is_attack_target_eligible(me, state.want_atk_target) then
+			local tp = Entity.GetAbsOrigin(state.want_atk_target)
+			if tp and mp and H.dist2d(mp, tp) <= (atk_r + 120) then
+				want_on = true
+			end
+		end
+		if (not want_on) and (NPC.IsAttacking(me) or (state.want_atk_until > now)) and mp then
+			if ui.auto_on_atk:Get() then
+				local near_h = Heroes.InRadius(mp, atk_r, Entity.GetTeamNum(me), Enum.TeamType.TEAM_ENEMY)
+				if near_h then
+					for i = 1, #near_h do
+						local h = near_h[i]
+						if h and Entity.IsAlive(h) and not Entity.IsDormant(h) and H.is_facing_pos(me, Entity.GetAbsOrigin(h), 0.25) then
+							want_on = true
+							break
+						end
 					end
 				end
 			end
-		end
-		if (not want_on) and ui.auto_on_obj:Get() and NPCs and type(NPCs.InRadius) == "function" then
-			local near_n = NPCs.InRadius(mp, atk_r, Entity.GetTeamNum(me), Enum.TeamType.TEAM_ENEMY)
-			if near_n then
-				for i = 1, #near_n do
-					local n = near_n[i]
-					if n and Entity.IsAlive(n) and (NPC.IsTower(n) or NPC.IsBarracks(n) or (NPC.IsRoshan and NPC.IsRoshan(n)) or Entity.GetClassName(n) == "C_DOTA_BaseNPC_Fort")
-						and H.is_facing_pos(me, Entity.GetAbsOrigin(n), 0.72) then
-						want_on = true
-						break
+			if (not want_on) and ui.auto_on_obj:Get() and NPCs and type(NPCs.InRadius) == "function" then
+				local near_n = NPCs.InRadius(mp, atk_r + 40, Entity.GetTeamNum(me), Enum.TeamType.TEAM_ENEMY)
+				if near_n then
+					for i = 1, #near_n do
+						local n = near_n[i]
+						if n and Entity.IsAlive(n) and (NPC.IsTower(n) or NPC.IsBarracks(n) or (NPC.IsRoshan and NPC.IsRoshan(n)) or Entity.GetClassName(n) == "C_DOTA_BaseNPC_Fort")
+							and H.is_facing_pos(me, Entity.GetAbsOrigin(n), 0.25) then
+							want_on = true
+							break
+						end
 					end
 				end
 			end
@@ -1746,20 +2342,23 @@ function H.run_armlet_logic(me, armlet, now)
 			if H.send_armlet_toggle(me, armlet) then
 				state.last_order_at = now
 				state.last_combat_at = now
-				state.ramp_until = now + K.RAMP_TIME
-				H.dbg("Auto-ON: Attacking target")
+				state.ramp_until = now + K.RAMP_TIME - 0.01
+				H.dbg("Auto-ON: Combat target")
 				return
 			end
 		end
 	end
 
-	-- 6. Smart Auto-OFF when completely safe out of combat (never kills you, never turns off under AA Ice Blast / DoTs / projectiles!)
-	if is_on and ui.auto_off_safe:Get() and (not enemy_near) and (not any_proj) and (not state.dot_active) and (not state.ice_blast_active) then
+	-- 6. Smart Auto-OFF when safely out of combat (never kills you, never turns off under AA Ice Blast / DoTs / projectiles!)
+	if is_on and ui.auto_off_safe:Get() and safe_for_off and (not any_proj) and (not state.dot_active) and (not state.ice_blast_active) then
 		local delay = ui.auto_off_delay:Get() or 3
 		local max_pct = ui.auto_off_hp:Get() or 85
 		local cur_pct = (hp / math.max(1, max_hp)) * 100
-		if (not NPC.IsAttacking(me)) and (now - state.last_combat_at) >= delay and (now - state.last_damage_at) >= delay
-			and cur_pct <= max_pct and hp > (thr + 40) and cd <= 0.01 and now >= state.ramp_until and (now - state.last_order_at) >= 0.40 then
+		local base_t = ui.hp_thr:Get() or 300
+		local safe_hp_floor = math.min(thr, base_t) + 35
+		if (not NPC.IsAttacking(me)) and (not state.want_atk_target or now >= state.want_atk_until)
+			and (now - state.last_combat_at) >= delay and (now - state.last_damage_at) >= delay
+			and cur_pct <= max_pct and hp > safe_hp_floor and cd <= 0.01 and now >= state.ramp_until and (now - state.last_order_at) >= 0.35 then
 			if H.can_toggle_now(me, armlet) then
 				if H.send_armlet_toggle(me, armlet) then
 					state.last_order_at = now
@@ -3431,6 +4030,8 @@ function script.OnUpdate()
 		state.projs = {}
 		state.cast_threats = {}
 		state.last_hp = nil
+		state.want_atk_target = nil
+		state.pending_recast = nil
 		return
 	end
 
@@ -3439,10 +4040,185 @@ function script.OnUpdate()
 	local armlet = H.get_armlet(me)
 	if not armlet then
 		state.toggle_fsm = nil
+		state.pending_recast = nil
 		return
 	end
 
+	-- Flush delayed illusion cast right after Armlet has been turned ON!
+	if state.pending_recast then
+		local pr = state.pending_recast
+		local clk = os.clock()
+		if clk >= pr.expire_at then
+			state.pending_recast = nil
+		elseif clk >= pr.due_at then
+			state.pending_recast = nil
+			local pl = Players.GetLocal()
+			if pl and pr.ability and Ability.IsReady(pr.ability) then
+				Player.PrepareUnitOrders(
+					pl, pr.order, pr.target, pr.pos or Vector(0, 0, 0), pr.ability,
+					Enum.PlayerOrderIssuer.DOTA_ORDER_ISSUER_PASSED_UNIT_ONLY, me,
+					false, false, false, true, K.ORDER_ID, false
+				)
+				H.dbg("Pre-Enable recast: " .. tostring(Ability.GetName(pr.ability)))
+			end
+		end
+	end
+
 	H.run_armlet_logic(me, armlet, now)
+end
+
+function script.OnPrepareUnitOrders(data)
+	if not data or data.identifier == K.ORDER_ID then return true end
+	if not ui.enable:Get() or not Engine.IsInGame() then return true end
+	local me = Heroes.GetLocal()
+	if not me or not Entity.IsAlive(me) then return true end
+	if data.npc and not H.same_entity(data.npc, me) then return true end
+
+	local armlet = H.get_armlet(me)
+	if not armlet then return true end
+	local now = H.now()
+
+	-- 1. Cancel attack orders targeting Blade Mail / Spiked Carapace when HP could risk suicide
+	if ui.cancel_attack_bm:Get() and data.order == Enum.UnitOrder.DOTA_UNIT_ORDER_ATTACK_TARGET and data.target then
+		local tgt = data.target
+		if Entity.IsEntity(tgt) and not Entity.IsSameTeam(me, tgt) then
+			if NPC.HasModifier(tgt, "modifier_item_blade_mail_reflect")
+				or NPC.HasModifier(tgt, "modifier_nyx_assassin_spiked_carapace") then
+				local hp = Entity.GetHealth(me) or 0
+				local thr = state.dyn_thr or 300
+				local my_raw = (NPC.GetTrueMaximumDamage and NPC.GetTrueMaximumDamage(me)) or 110
+				local reflect_est = my_raw * H.armor_mult(me) * 0.85
+				if hp <= math.max(thr + 140, 580) or (hp - reflect_est) <= math.max(110, thr) then
+					H.dbg("Blocked attack order on Blade Mail! HP=" .. tostring(hp))
+					return false
+				end
+			end
+		end
+	end
+
+	-- 2. Track combat attacks -> instant Smart Auto-ON!
+	if data.order == Enum.UnitOrder.DOTA_UNIT_ORDER_ATTACK_TARGET and data.target then
+		if H.is_attack_target_eligible(me, data.target) then
+			state.want_atk_target = data.target
+			state.want_atk_until = now + 1.4
+			state.last_combat_at = now
+			if (not H.is_armlet_on(me, armlet)) and H.can_toggle_now(me, armlet) and (now - state.last_order_at) >= 0.12 then
+				local mp = Entity.GetAbsOrigin(me)
+				local tp = Entity.GetAbsOrigin(data.target)
+				local atk_r = (NPC.GetAttackRange(me) or 150) + (NPC.GetAttackRangeBonus(me) or 0) + 220
+				if mp and tp and H.dist2d(mp, tp) <= atk_r then
+					if H.send_armlet_toggle(me, armlet) then
+						state.last_order_at = now
+						state.ramp_until = now + K.RAMP_TIME - 0.01
+						H.dbg("Auto-ON: Attack order")
+					end
+				end
+			end
+		else
+			state.want_atk_target = nil
+		end
+	elseif data.order == Enum.UnitOrder.DOTA_UNIT_ORDER_ATTACK_MOVE then
+		if ui.auto_on_atk:Get() or ui.auto_on_obj:Get() then
+			state.want_atk_until = now + 1.0
+		end
+	elseif data.order == Enum.UnitOrder.DOTA_UNIT_ORDER_MOVE_TO_POSITION
+		or data.order == Enum.UnitOrder.DOTA_UNIT_ORDER_MOVE_TO_TARGET
+		or data.order == Enum.UnitOrder.DOTA_UNIT_ORDER_STOP
+		or data.order == Enum.UnitOrder.DOTA_UNIT_ORDER_HOLD_POSITION then
+		state.want_atk_target = nil
+		state.want_atk_until = 0
+	end
+
+	-- 3. Pre-Enable Armlet BEFORE casting illusion spells / Manta / Illusion Bottle!
+	if data.ability and not H.is_armlet_on(me, armlet) then
+		local an = Ability.GetName(data.ability)
+		if an then
+			for i = 1, #K.PRE_ENABLE_ILLS do
+				local spec = K.PRE_ENABLE_ILLS[i]
+				if spec.ability == an and ui.enable_before_use:Get(spec.menu) then
+					local valid_cast = true
+					if spec.is_bottle and not H.is_bottle_illusion(data.ability) then
+						valid_cast = false
+					end
+					if valid_cast and Ability.IsReady(data.ability) and H.can_toggle_now(me, armlet) then
+						if H.send_armlet_toggle(me, armlet) then
+							local clk = os.clock()
+							state.last_order_at = now
+							state.last_combat_at = now
+							state.ramp_until = now + K.RAMP_TIME - 0.01
+							state.pending_recast = {
+								order = data.order,
+								target = data.target,
+								pos = data.position,
+								ability = data.ability,
+								due_at = clk + 0.035,
+								expire_at = clk + 0.35,
+							}
+							H.dbg("Pre-Enable Armlet before " .. spec.menu)
+							return false
+						end
+					end
+					break
+				end
+			end
+		end
+	end
+
+	return true
+end
+
+function script.OnUnitAnimation(data)
+	if not ui.enable:Get() or not Engine.IsInGame() or not data then return end
+	if not (ui.auto_on_atk:Get() or ui.auto_on_obj:Get()) then return end
+	local me = Heroes.GetLocal()
+	if not me or not Entity.IsAlive(me) or not H.same_entity(data.unit, me) then return end
+	local seq = tostring(data.sequenceName or ""):lower()
+	local act = data.activity
+	local is_atk_act = (Enum and Enum.GameActivity and (act == Enum.GameActivity.ACT_DOTA_ATTACK or act == Enum.GameActivity.ACT_DOTA_ATTACK2))
+	if (not is_atk_act) and (not seq:find("attack", 1, true)) then return end
+
+	local armlet = H.get_armlet(me)
+	if not armlet or H.is_armlet_on(me, armlet) then return end
+	local now = H.now()
+	if (now - state.last_order_at) < 0.12 then return end
+
+	local mp = Entity.GetAbsOrigin(me)
+	if not mp then return end
+	local atk_r = (NPC.GetAttackRange(me) or 150) + (NPC.GetAttackRangeBonus(me) or 0) + 180
+	local want_on = false
+	if ui.auto_on_atk:Get() then
+		local near_h = Heroes.InRadius(mp, atk_r, Entity.GetTeamNum(me), Enum.TeamType.TEAM_ENEMY)
+		if near_h and #near_h > 0 then
+			for i = 1, #near_h do
+				local h = near_h[i]
+				if h and Entity.IsAlive(h) and not Entity.IsDormant(h) and H.is_facing_pos(me, Entity.GetAbsOrigin(h), 0.25) then
+					want_on = true
+					break
+				end
+			end
+		end
+	end
+	if (not want_on) and ui.auto_on_obj:Get() and NPCs and type(NPCs.InRadius) == "function" then
+		local near_n = NPCs.InRadius(mp, atk_r + 30, Entity.GetTeamNum(me), Enum.TeamType.TEAM_ENEMY)
+		if near_n then
+			for i = 1, #near_n do
+				local n = near_n[i]
+				if n and Entity.IsAlive(n) and (NPC.IsTower(n) or NPC.IsBarracks(n) or (NPC.IsRoshan and NPC.IsRoshan(n)) or Entity.GetClassName(n) == "C_DOTA_BaseNPC_Fort")
+					and H.is_facing_pos(me, Entity.GetAbsOrigin(n), 0.25) then
+					want_on = true
+					break
+				end
+			end
+		end
+	end
+	if want_on and H.can_toggle_now(me, armlet) then
+		if H.send_armlet_toggle(me, armlet) then
+			state.last_order_at = now
+			state.last_combat_at = now
+			state.ramp_until = now + K.RAMP_TIME - 0.01
+			H.dbg("Auto-ON: Attack animation")
+		end
+	end
 end
 
 function script.OnDraw()
