@@ -1,3 +1,13 @@
+[v1.0.7]
+ru:
+- Внедрена полная формула расчёта урона и выживания: учёт Spell Amp врагов, дальности атаки + хитбоксов + времени подхода (`t_reach`), числа ударов по `APS * t_active`, критов и орбов (OD/Silencer/MKB/Maelstrom/Bloodthorn/Fury Swipes)
+- Учёт защиты своего героя (блок урона Vanguard/Crimson, активные щиты-барьеры `S_shield`), состояний оглушения/дизарма и маны на скиллы врага
+- Двойной порог `Thr_toggle = clamp(max(160, single_max * 1.15 + M_pad, 140 + 0.65 * D_imm), 160..515)` + `Thr_survive` (до 1600 HP)
+en:
+- Implemented full survival damage formula: enemy Spell Amp, attack range + hull radii + approach time (`t_reach`), `APS * t_active` hit scaling, crits & orb/proc bonuses
+- Evaluates Vanguard/Crimson damage block, active barrier shields (`S_shield`), enemy stun/hex/disarm/mana checks
+- Dual-threshold calculation (`Thr_toggle` 160..515 + `Thr_survive` up to 1600 HP) synced with melee swing timing & backswing reset
+
 [v1.0.6]
 ru:
 - Полный расчёт всех боевых статов врагов (высокий урон с руки 350+, APS, криты, MKB/Maelstrom/Mjollnir/Diffusal/Bloodthorn, пассивки) — динамический порог держится выше 1 сильной автоатаки + запаса

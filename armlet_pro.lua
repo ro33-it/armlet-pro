@@ -1,4 +1,4 @@
--- Armlet Pro v1.0.6 for Umbrella API v2.0
+-- Armlet Pro v1.0.7 for Umbrella API v2.0
 -- Menu path: Miscellaneous -> In Game -> Armlet Pro
 -- Frame-0 Pipelined Armlet Abuse, True Auto vs Manual HP Threshold (1v1-5v1),
 -- Heal & Shield Abuse Bridging, Pre-Illusion Armlet Enable, Blade Mail Cancel, Big Center Conflict Warning & Fixed HUD
@@ -339,7 +339,7 @@ local loc = qLocalization.new({
 		arp_upd_m_ask = "Ask me",
 		arp_upd_m_auto = "Auto",
 		arp_upd_m_off = "Off",
-		arp_upd_status_lbl = "v1.0.6",
+		arp_upd_status_lbl = "v1.0.7",
 		arp_upd_check = "Check / Update",
 		arp_upd_check_tip = "Check GitHub for a newer version and open the update card if available.",
 		arp_upd_changelog = "What's New",
@@ -459,7 +459,7 @@ local loc = qLocalization.new({
 		arp_upd_m_ask = "Спрашивать",
 		arp_upd_m_auto = "Авто",
 		arp_upd_m_off = "Выкл",
-		arp_upd_status_lbl = "v1.0.6",
+		arp_upd_status_lbl = "v1.0.7",
 		arp_upd_check = "Проверить / Обновить",
 		arp_upd_check_tip = "Проверить новую версию на GitHub и открыть карточку обновления.",
 		arp_upd_changelog = "Что нового",
@@ -518,7 +518,7 @@ local L = loc.Get
 local K = {
 	ORDER_ID = "armlet_pro_toggle",
 	DB_KEY = "armlet_pro",
-	VERSION = "v1.0.6",
+	VERSION = "v1.0.7",
 	UPD_HEAD_API = "https://api.github.com/repos/ro33-it/armlet-pro/git/ref/heads/main",
 	UPD_MIRRORS = {
 		{ name = "GitHub Raw", base = "https://raw.githubusercontent.com/ro33-it/armlet-pro/", bust = true },
@@ -532,15 +532,26 @@ local K = {
 	UPD_CHECK_SEC = 300,
 	CHANGELOG = {
 		ru = {
-			"Полный расчёт статов и автоатак врагов (урон 350+, AS/APS, криты, MKB/Maelstrom/Diffusal, пассивки и баффы) — порог `dyn_thr` гарантированно держится выше одного сильного удара с руки + запаса",
-			"Точный тайминг мили-замахов через `OnUnitAnimation` (`state.enemy_swings`) и мгновенный сброс сразу ПОСЛЕ полученного удара (`POST_HIT`): скрипт больше не сбрасывает Армлет в `1 HP` посреди замаха вражеского Акса/керри, если тычку можно пережить и переабузить сразу после неё!",
+			"Внедрена полная формула расчёта урона v1.0.7: учитывает реальный Spell Amp врагов (доп. урон заклинаний), дальность атаки + радиусы столкновений + время подхода (`t_reach`), скорость атаки (`APS * t_active`), криты, проки и орбы (OD/Silencer/Enchantress/Ursa/MKB/Maelstrom/Bloodthorn)",
+			"Учёт собственной защиты героя: блок урона (Vanguard/Crimson) и активные барьеры щитов (`S_shield`) + фильтр оглушённых/обезоруженных врагов и спеллов без маны",
+			"Точный расчёт порогов `Thr_toggle = clamp(max(160, D_single * 1.15 + M_pad, 140 + 0.65 * D_imm), 160..515)` и `Thr_survive` (до 1600 HP) для идеального выживания под фокусом",
 		},
 		en = {
-			"Full enemy stat & right-click scaling (350+ AD, APS/AS, crits, MKB/Maelstrom/Diffusal & on-hit passives): auto threshold stays cleanly above heavy single auto-attacks + safety margin",
-			"Live enemy melee swing tracking via `OnUnitAnimation` (`state.enemy_swings`) + instant `POST_HIT` reset right after impact lands: avoids resetting to 1 HP mid-swing when survivable, then resets immediately in their backswing!",
+			"Implemented full v1.0.7 threat & survival formula: enemy Spell Amp (`GetBaseSpellAmp`/modifiers), attack range + hull radii + approach time (`t_reach`), exact `APS * t_active` hit count, crits & orb/proc bonuses (OD/Silencer/Enchantress/Ursa/MKB/Maelstrom/Bloodthorn)",
+			"Accounts for Vanguard/Crimson damage block, active shield barriers (`S_shield`), stunned/hexed/disarmed enemy states, and spell mana checks",
+			"Exact dual-threshold math (`Thr_toggle` 160..515 + `Thr_survive` up to 1600 HP) synced with survivable melee swing waits & instant backswing reset",
 		},
 	},
 	CHANGELOG_HISTORY = {
+		{
+			ver = "v1.0.7",
+			ru = {
+				"Полная формула расчёта: Spell Amp врагов, дальность атаки + хитбоксы + время подхода (`t_reach`), число ударов по `APS * t_active`, блок урона, барьеры щитов и точные пороги `Thr_toggle` / `Thr_survive`",
+			},
+			en = {
+				"Full survival damage formula: enemy Spell Amp, attack range + hull radii + approach time (`t_reach`), `APS * t_active` hit scaling, damage block, shield barriers & `Thr_toggle` / `Thr_survive` thresholds",
+			},
+		},
 		{
 			ver = "v1.0.6",
 			ru = {
@@ -1277,6 +1288,43 @@ function H.mitigate(me, raw, kind)
 	return raw * H.armor_mult(me)
 end
 
+function H.spell_amp(unit)
+	if not unit then return 0 end
+	local base = (NPC.GetBaseSpellAmp and NPC.GetBaseSpellAmp(unit)) or 0
+	local mod_amp = 0
+	if NPC.GetModifierProperty and Enum and Enum.ModifierFunction and Enum.ModifierFunction.MODIFIER_PROPERTY_SPELL_AMPLIFY_PERCENTAGE then
+		mod_amp = mod_amp + (NPC.GetModifierProperty(unit, Enum.ModifierFunction.MODIFIER_PROPERTY_SPELL_AMPLIFY_PERCENTAGE) or 0)
+	end
+	if NPC.GetModifierPropertyHighest and Enum and Enum.ModifierFunction and Enum.ModifierFunction.MODIFIER_PROPERTY_SPELL_AMPLIFY_PERCENTAGE_UNIQUE then
+		mod_amp = mod_amp + (NPC.GetModifierPropertyHighest(unit, Enum.ModifierFunction.MODIFIER_PROPERTY_SPELL_AMPLIFY_PERCENTAGE_UNIQUE) or 0)
+	end
+	local pct = (mod_amp ~= 0) and mod_amp or base
+	if pct > 1.0 then pct = pct / 100.0 end
+	return H.clamp(pct, 0, 2.5)
+end
+
+function H.get_damage_block(me)
+	if not me then return 0 end
+	if NPC.HasModifier(me, "modifier_item_crimson_guard_extra") then return 75 end
+	local cg = NPC.GetItem(me, "item_crimson_guard", true)
+	if cg then return 42 end
+	local vg = NPC.GetItem(me, "item_vanguard", true)
+	if vg then return 35 end
+	return 0
+end
+
+function H.get_shield_absorb(me)
+	if not me then return 0 end
+	local absorb = 0
+	if NPC.HasModifier(me, "modifier_item_pipe_barrier") then absorb = absorb + 350 end
+	if NPC.HasModifier(me, "modifier_item_glimmer_cape_fade") then absorb = absorb + 250 end
+	if NPC.HasModifier(me, "modifier_item_pavise_shield") then absorb = absorb + 250 end
+	if NPC.HasModifier(me, "modifier_item_crimson_guard_extra") then absorb = absorb + 140 end
+	if NPC.HasModifier(me, "modifier_item_ash_legion_shield") then absorb = absorb + 250 end
+	if NPC.HasModifier(me, "modifier_abaddon_aphotic_shield") then absorb = absorb + 200 end
+	return absorb
+end
+
 function H.is_facing_pos(unit, target_pos, cos_thr)
 	if not unit or not target_pos or not Entity.GetRotation then return true end
 	local up = Entity.GetAbsOrigin(unit)
@@ -1648,16 +1696,21 @@ function H.scan_threats(me, now, force_scan)
 	local mp = Entity.GetAbsOrigin(me)
 	if not mp then return false, 0, math.huge, false end
 
-	local scan_r = 1100
+	local scan_r = 1150
 	local ping = H.ping()
 	local ping_out = (NetChannel and NetChannel.GetLatency and NetChannel.GetLatency(Enum.Flow.FLOW_OUTGOING)) or (ping * 0.5)
 	local ping_in = (NetChannel and NetChannel.GetLatency and NetChannel.GetLatency(Enum.Flow.FLOW_INCOMING)) or (ping * 0.5)
 	local frame_dt = (GlobalVars and GlobalVars.GetAbsFrameTime and GlobalVars.GetAbsFrameTime()) or 0.016
 	local tick_dt = (GlobalVars and GlobalVars.GetIntervalPerTick and GlobalVars.GetIntervalPerTick()) or K.TICK_SEC
-	local toggle_win = H.clamp((ui.pipeline:Get() and (tick_dt + frame_dt + ping_out * 0.5) or (ping_out + ping_in + tick_dt + frame_dt)) + 0.02, 0.04, 0.45)
+	local toggle_win = H.clamp(tick_dt + frame_dt + (ui.pipeline:Get() and (0.5 * ping_out + 0.015) or (ping_out + ping_in)), 0.04, 0.45)
+	local recover_win = K.ABUSE_RECOVER + ping_in + toggle_win
 
 	local arm_m = H.armor_mult(me)
 	local mag_m = H.magic_mult(me)
+	local my_hull = (NPC.GetHullRadius and NPC.GetHullRadius(me)) or 24
+	local blk = H.get_damage_block(me)
+	local shield_absorb = H.get_shield_absorb(me)
+
 	local threats = {}
 	local total_burst = 0
 	local immediate_burst = 0
@@ -1669,9 +1722,10 @@ function H.scan_threats(me, now, force_scan)
 	local enemy_near = false
 	local safe_for_off = true
 	local hero_cnt = 0
+	local focus_cnt = 0
 	local seen_idx = {}
 
-	local function eval_ability_dmg(ab, an)
+	local function eval_ability_dmg(ab, an, s_amp)
 		local raw_s = 0
 		local key = K.ABILITY_DMG[an]
 		if key then
@@ -1700,6 +1754,7 @@ function H.scan_threats(me, now, force_scan)
 		end
 		if raw_s <= 0 then return 0 end
 
+		raw_s = raw_s * (1.0 + (s_amp or 0))
 		local dmg_t = Ability.GetDamageType and Ability.GetDamageType(ab)
 		if Enum and Enum.DamageTypes then
 			if dmg_t == Enum.DamageTypes.DAMAGE_TYPE_PURE then
@@ -1734,74 +1789,113 @@ function H.scan_threats(me, now, force_scan)
 							local is_illu = NPC.IsIllusion(u)
 							local is_tower = NPC.IsTower(u)
 							local is_rosh = NPC.IsRoshan and NPC.IsRoshan(u)
-							local atk_r = (NPC.GetAttackRange(u) or 150) + (NPC.GetAttackRangeBonus(u) or 0) + 95
+							local cant_act = NPC.HasState(u, Enum.ModifierState.MODIFIER_STATE_STUNNED)
+								or NPC.HasState(u, Enum.ModifierState.MODIFIER_STATE_HEXED)
+							local disarmed = NPC.HasState(u, Enum.ModifierState.MODIFIER_STATE_DISARMED)
+							local silenced = NPC.HasState(u, Enum.ModifierState.MODIFIER_STATE_SILENCED)
+
+							local u_hull = (NPC.GetHullRadius and NPC.GetHullRadius(u)) or 24
+							local atk_r = (NPC.GetAttackRange(u) or 150) + (NPC.GetAttackRangeBonus(u) or 0) + u_hull + my_hull
+							local move_spd = (NPC.GetMoveSpeed and NPC.GetMoveSpeed(u)) or 330
 							local aps = (NPC.GetAttacksPerSecond and NPC.GetAttacksPerSecond(u)) or 1.0
+							local t_reach = math.max(0, (d - atk_r) / math.max(100, move_spd))
+							local t_active = math.max(0, recover_win - t_reach)
+
+							local illu_mult = 1.0
+							if is_illu then
+								illu_mult = 0.42
+								local imods = NPC.GetModifiers(u)
+								if imods then
+									for m_i = 1, #imods do
+										local iab = Modifier.GetAbility and Modifier.GetAbility(imods[m_i])
+										local ian = iab and Ability.GetName(iab)
+										local idef = ian and K.ILLUSIONS[ian]
+										if idef then
+											local ik = idef.key or (NPC.IsRanged(u) and idef.ranged or idef.melee)
+											local ipct = Ability.GetLevelSpecialValueFor(iab, ik) or -58
+											illu_mult = math.max(0.10, (100 + ipct) / 100.0)
+											break
+										end
+									end
+								end
+							end
 
 							local raw_atk = (NPC.GetTrueMaximumDamage and NPC.GetTrueMaximumDamage(u)) or 68
-							if is_illu then raw_atk = raw_atk * 0.42 end
-							local phys_hit = raw_atk * arm_m
+							local phys_hit = disarmed and 0 or (math.max(0, raw_atk * arm_m - blk) * illu_mult)
 
-							-- Factor enemy crits / attack nukes (PA, WK, CK, Jugg, Tusk, Mars, MK, Daedalus/Crystalys)
+							-- Factor enemy crits, attack nukes & on-hit orbs/procs (physical + magical + pure)
 							local burst_atk = phys_hit
+							local s_amp = 0
 							if is_hero and not is_illu then
-								local max_crit_mult = 1.0
-								local extra_flat = 0
-								for s = 0, 10 do
-									local ab = NPC.GetAbilityByIndex(u, s)
-									if ab and Ability.GetLevel(ab) > 0 then
-										local an = Ability.GetName(ab)
-										if an then
-											local ck = K.CRIT_ABILITIES[an]
-											if ck and Ability.GetCooldown(ab) <= 0.4 then
-												local cm = (Ability.GetLevelSpecialValueFor(ab, ck) or 100) / 100.0
-												if cm > max_crit_mult then max_crit_mult = cm end
-											end
-											local ank = K.ATTACK_NUKES[an]
-											if ank and Ability.GetCooldown(ab) <= 0.4 then
-												if ank.crit then
-													local cm = (Ability.GetLevelSpecialValueFor(ab, ank.crit) or 100) / 100.0
+								s_amp = H.spell_amp(u)
+								if not disarmed then
+									local max_crit_mult = 1.0
+									local extra_flat = 0
+									local proc_magic, proc_phys, proc_pure = 0, 0, 0
+									for s = 0, 12 do
+										local ab = NPC.GetAbilityByIndex(u, s)
+										if ab and Ability.GetLevel(ab) > 0 then
+											local an = Ability.GetName(ab)
+											if an then
+												local ck = K.CRIT_ABILITIES[an]
+												if ck and Ability.GetCooldown(ab) <= 0.4 then
+													local cm = (Ability.GetLevelSpecialValueFor(ab, ck) or 100) / 100.0
 													if cm > max_crit_mult then max_crit_mult = cm end
 												end
-												if ank.flat then
-													local fl = Ability.GetLevelSpecialValueFor(ab, ank.flat) or 0
-													if fl > extra_flat then extra_flat = fl end
+												local ank = K.ATTACK_NUKES[an]
+												if ank and Ability.GetCooldown(ab) <= 0.4 then
+													if ank.crit then
+														local cm = (Ability.GetLevelSpecialValueFor(ab, ank.crit) or 100) / 100.0
+														if cm > max_crit_mult then max_crit_mult = cm end
+													end
+													if ank.flat then
+														local fl = Ability.GetLevelSpecialValueFor(ab, ank.flat) or 0
+														if fl > extra_flat then extra_flat = fl end
+													end
+												end
+												if an == "obsidian_destroyer_arcane_orb" and Ability.GetToggleState and Ability.GetToggleState(ab) then
+													proc_pure = proc_pure + ((NPC.GetMana(u) or 600) * 0.14)
+												elseif an == "silencer_glaives_of_wisdom" and Ability.GetToggleState and Ability.GetToggleState(ab) then
+													proc_pure = proc_pure + ((Hero.GetIntellectTotal and Hero.GetIntellectTotal(u) or 60) * 0.65)
+												elseif an == "kunkka_tidebringer" and Ability.IsReady(ab) then
+													extra_flat = extra_flat + (Ability.GetLevelSpecialValueFor(ab, "damage_bonus") or 120)
 												end
 											end
 										end
 									end
-								end
-								for c_item, c_key in pairs(K.CRIT_ITEMS) do
-									local cit = NPC.GetItem(u, c_item, true)
-									if cit then
-										local cm = (Ability.GetSpecialValueFor and Ability.GetSpecialValueFor(cit, c_key) or 175) / 100.0
-										if cm > max_crit_mult then max_crit_mult = cm end
+									for c_item, c_key in pairs(K.CRIT_ITEMS) do
+										local cit = NPC.GetItem(u, c_item, true)
+										if cit then
+											local cm = (Ability.GetSpecialValueFor and Ability.GetSpecialValueFor(cit, c_key) or 175) / 100.0
+											if cm > max_crit_mult then max_crit_mult = cm end
+										end
 									end
+									if NPC.GetItem(u, "item_monkey_king_bar", true) then proc_magic = proc_magic + 70 end
+									if NPC.GetItem(u, "item_maelstrom", true) then proc_magic = proc_magic + 45 end
+									if NPC.GetItem(u, "item_mjollnir", true) then proc_magic = proc_magic + 60 end
+									if NPC.GetItem(u, "item_bloodthorn", true) then proc_magic = proc_magic + 55 end
+									if NPC.GetItem(u, "item_revenants_brooch", true) then proc_magic = proc_magic + (raw_atk * 0.55) end
+									if NPC.GetItem(u, "item_diffusal_blade", true) or NPC.GetItem(u, "item_disperser", true) then
+										proc_phys = proc_phys + 40
+									end
+									local sw_mod = NPC.GetModifier and NPC.GetModifier(me, "modifier_ursa_fury_swipes_damage_increase")
+									if sw_mod and Modifier.GetStackCount then
+										proc_phys = proc_phys + (Modifier.GetStackCount(sw_mod) or 0) * 28
+									end
+									local phys_total = math.max(0, (raw_atk * max_crit_mult + extra_flat + proc_phys) * arm_m - blk)
+									burst_atk = phys_total + (proc_magic * (1.0 + s_amp) * mag_m) + proc_pure
 								end
-								-- Account for common on-hit item/ability procs (MKB, Maelstrom/Mjollnir, Diffusal/Disperser, Bloodthorn)
-								local proc_magic, proc_phys = 0, 0
-								if NPC.GetItem(u, "item_monkey_king_bar", true) then proc_magic = proc_magic + 56 end
-								if NPC.GetItem(u, "item_maelstrom", true) then proc_magic = proc_magic + 40 end
-								if NPC.GetItem(u, "item_mjollnir", true) then proc_magic = proc_magic + 55 end
-								if NPC.GetItem(u, "item_bloodthorn", true) then proc_magic = proc_magic + 50 end
-								if NPC.GetItem(u, "item_diffusal_blade", true) or NPC.GetItem(u, "item_disperser", true) then
-									proc_phys = proc_phys + 40
-								end
-								local sw_mod = NPC.GetModifier and NPC.GetModifier(me, "modifier_ursa_fury_swipes_damage_increase")
-								if sw_mod and Modifier.GetStackCount then
-									proc_phys = proc_phys + (Modifier.GetStackCount(sw_mod) or 0) * 28
-								end
-								burst_atk = (raw_atk * max_crit_mult + extra_flat + proc_phys) * arm_m + (proc_magic * mag_m)
 							end
 
-							local can_hit_soon = (d <= atk_r + 180)
-							local attacking_me = NPC.IsAttacking(u) and d <= (atk_r + 95) and H.is_facing_pos(u, mp, 0.38)
+							local can_hit_soon = (not cant_act) and (not disarmed) and (d <= atk_r + 160 or t_active > 0.15)
+							local attacking_me = (not cant_act) and (not disarmed) and NPC.IsAttacking(u) and d <= (atk_r + 95) and H.is_facing_pos(u, mp, 0.38)
 							if is_hero or is_tower or is_rosh or attacking_me or d <= 520 then
 								safe_for_off = false
 							end
 							if is_hero or is_tower or is_rosh or attacking_me or d <= 420 then
 								enemy_near = true
 							end
-							if (is_hero or is_tower or is_rosh) and not is_illu and d <= (atk_r + 220) then
+							if (is_hero or is_tower or is_rosh) and not is_illu and not cant_act and not disarmed and d <= (atk_r + 220) then
 								if burst_atk > max_close_hit then max_close_hit = burst_atk end
 							end
 							if attacking_me then
@@ -1824,48 +1918,58 @@ function H.scan_threats(me, now, force_scan)
 								end
 							end
 
-							-- Hero spell burst potential across slots 0..23 + Dagons
-							local best_spell1, best_spell2 = 0, 0
-							if is_hero and not is_illu then
+							-- Hero spell & item burst potential across slots 0..23 + Dagons (scaled by Spell Amp + Mana + Approach!)
+							local best_spell1, best_spell2, cast_active_dmg = 0, 0, 0
+							if is_hero and not is_illu and not cant_act then
 								hero_cnt = hero_cnt + 1
-								for s = 0, 23 do
-									local ab = NPC.GetAbilityByIndex(u, s)
-									if ab and Ability.GetLevel(ab) > 0 and Ability.GetCooldown(ab) <= 0.45 then
-										local an = Ability.GetName(ab)
-										if an then
-											if an == "axe_culling_blade" and ui.anti_axe:Get() then
-												local lvl = H.clamp(Ability.GetLevel(ab), 1, 3)
-												local dunk = Ability.GetLevelSpecialValueFor(ab, "damage") or K.AXE_DUNK_THR[lvl] or 350
-												local c_rng = (Ability.GetCastRange and Ability.GetCastRange(ab)) or 175
-												if d <= math.max(550, c_rng + 350) then
-													local af = dunk + 65 + (ping * 260)
-													if af > axe_floor then axe_floor = af end
-												end
-											else
-												local info = K.DANGEROUS_CASTS[an]
-												local c_rng = (Ability.GetCastRange and Ability.GetCastRange(ab)) or (info and info.range) or 0
-												if c_rng <= 0 and info then c_rng = info.range or 700 end
-												local eff_rng = math.max(280, c_rng + 200)
-												if d <= eff_rng then
-													local mit_s = eval_ability_dmg(ab, an)
-													if mit_s >= 40 then
-														if mit_s > best_spell1 then
-															best_spell2 = best_spell1
-															best_spell1 = mit_s
-														elseif mit_s > best_spell2 then
-															best_spell2 = mit_s
-														end
-														if ui.melee_sync:Get() and Ability.IsInAbilityPhase(ab) and H.is_facing_pos(u, mp, 0.45) then
-															local cp = Ability.GetCastPoint(ab) or 0.30
-															local ckey = idx .. "_" .. an
-															if not state.cast_threats[ckey] then
-																state.cast_threats[ckey] = {
-																	unit = u,
-																	name = an,
-																	dmg = mit_s,
-																	hit_at = now + cp,
-																	expire_at = now + cp + 0.25,
-																}
+								if attacking_me or d <= 680 then
+									focus_cnt = focus_cnt + 1
+								end
+								if not silenced then
+									for s = 0, 23 do
+										local ab = NPC.GetAbilityByIndex(u, s)
+										if ab and Ability.GetLevel(ab) > 0 and Ability.GetCooldown(ab) <= 0.45
+											and (not Ability.IsOwnersManaEnough or Ability.IsOwnersManaEnough(ab)) then
+											local an = Ability.GetName(ab)
+											if an then
+												if an == "axe_culling_blade" and ui.anti_axe:Get() then
+													local lvl = H.clamp(Ability.GetLevel(ab), 1, 3)
+													local dunk = Ability.GetLevelSpecialValueFor(ab, "damage") or K.AXE_DUNK_THR[lvl] or 350
+													local c_rng = (Ability.GetCastRange and Ability.GetCastRange(ab)) or 175
+													if d <= math.max(550, c_rng + 350) then
+														local af = dunk + 65 + (ping * 260)
+														if af > axe_floor then axe_floor = af end
+													end
+												else
+													local info = K.DANGEROUS_CASTS[an]
+													local c_rng = (Ability.GetCastRange and Ability.GetCastRange(ab)) or (info and info.range) or 0
+													if c_rng <= 0 and info then c_rng = info.range or 700 end
+													local eff_rng = math.max(280, c_rng + move_spd * 0.35 + 120)
+													if d <= eff_rng then
+														local mit_s = eval_ability_dmg(ab, an, s_amp)
+														if mit_s >= 40 then
+															local is_casting_now = Ability.IsInAbilityPhase(ab) and H.is_facing_pos(u, mp, 0.40)
+															if is_casting_now then
+																cast_active_dmg = math.max(cast_active_dmg, mit_s)
+															end
+															if mit_s > best_spell1 then
+																best_spell2 = best_spell1
+																best_spell1 = mit_s
+															elseif mit_s > best_spell2 then
+																best_spell2 = mit_s
+															end
+															if ui.melee_sync:Get() and is_casting_now then
+																local cp = Ability.GetCastPoint(ab) or 0.30
+																local ckey = idx .. "_" .. an
+																if not state.cast_threats[ckey] then
+																	state.cast_threats[ckey] = {
+																		unit = u,
+																		name = an,
+																		dmg = mit_s,
+																		hit_at = now + cp,
+																		expire_at = now + cp + 0.25,
+																	}
+																end
 															end
 														end
 													end
@@ -1874,58 +1978,73 @@ function H.scan_threats(me, now, force_scan)
 										end
 									end
 								end
-								for dg = 1, #K.DAGONS do
-									local dab = NPC.GetItem(u, K.DAGONS[dg], true)
-									if dab and Ability.IsReady(dab) and d <= 900 then
-										local d_raw = Ability.GetSpecialValueFor and Ability.GetSpecialValueFor(dab, "damage") or (300 + dg * 100)
-										local d_mit = d_raw * mag_m
-										if d_mit > best_spell1 then
-											best_spell2 = best_spell1
-											best_spell1 = d_mit
-										elseif d_mit > best_spell2 then
-											best_spell2 = d_mit
+								if not NPC.HasState(u, Enum.ModifierState.MODIFIER_STATE_MUTED) then
+									for dg = 1, #K.DAGONS do
+										local dab = NPC.GetItem(u, K.DAGONS[dg], true)
+										if dab and Ability.IsReady(dab) and d <= 900
+											and (not Ability.IsOwnersManaEnough or Ability.IsOwnersManaEnough(dab)) then
+											local d_raw = Ability.GetSpecialValueFor and Ability.GetSpecialValueFor(dab, "damage") or (300 + dg * 100)
+											local d_mit = d_raw * (1.0 + s_amp) * mag_m
+											if d_mit > best_spell1 then
+												best_spell2 = best_spell1
+												best_spell1 = d_mit
+											elseif d_mit > best_spell2 then
+												best_spell2 = d_mit
+											end
 										end
 									end
 								end
 							end
 
-							local spell_combo = best_spell1 + (best_spell2 * 0.55)
+							local spell_combo = best_spell1 + (best_spell2 * 0.60)
 							local unit_threat = 0
 							local unit_imm = 0
 							if is_hero and not is_illu then
-								local multi_hits = math.max(1.0, math.min(2.6, aps * (toggle_win + 0.35)))
-								local atk_threat = can_hit_soon and (burst_atk * (attacking_me and multi_hits or (multi_hits * 0.72))) or 0
-								unit_threat = atk_threat + (spell_combo * (attacking_me and 0.90 or 0.72))
-								-- Immediate toggle-gap threat: active swings, close range threats, ready close spells
-								local imm_atk = attacking_me and burst_atk or ((d <= atk_r + 120) and (phys_hit * 0.60) or 0)
-								local imm_spell = (d <= 650 and H.is_facing_pos(u, mp, 0.40)) and (best_spell1 * 0.32) or 0
+								local n_hits = 0
+								if can_hit_soon then
+									if d <= (atk_r + 120) then
+										local w_atk = attacking_me and 1.0 or 0.85
+										n_hits = 1.0 + math.floor(aps * t_active) * w_atk
+									else
+										n_hits = math.max(0, aps * t_active * 0.65)
+									end
+								end
+								local atk_threat = burst_atk * math.min(3.5, n_hits)
+								unit_threat = atk_threat + (spell_combo * (attacking_me and 1.0 or 0.78))
+								-- Immediate toggle-gap threat: active swings, close hitters, live spell casts
+								local imm_atk = attacking_me and burst_atk or ((d <= atk_r + 110 and not disarmed and not cant_act) and (phys_hit * 0.65) or 0)
+								local imm_spell = math.max(cast_active_dmg, (d <= 650 and H.is_facing_pos(u, mp, 0.35)) and (best_spell1 * 0.35) or 0)
 								unit_imm = imm_atk + imm_spell
 							elseif is_tower or is_rosh then
-								if can_hit_soon or d <= 860 then
-									unit_threat = phys_hit * 1.20
-									if NPC.IsAttacking(u) or d <= 720 then
+								if can_hit_soon or d <= (atk_r + 90) then
+									local n_hits = math.max(1.0, aps * recover_win * 0.9)
+									unit_threat = phys_hit * math.min(2.2, n_hits)
+									if NPC.IsAttacking(u) or d <= (atk_r + 40) then
 										unit_imm = phys_hit
 									end
 								end
 							elseif is_illu then
 								if can_hit_soon then
-									unit_threat = phys_hit * math.max(1.0, aps * 0.55)
+									local n_hits = math.max(1.0, aps * t_active * 0.75)
+									unit_threat = phys_hit * math.min(2.5, n_hits)
 									if attacking_me or d <= atk_r + 60 then
-										unit_imm = phys_hit * 0.75
+										unit_imm = phys_hit * 0.85
 									end
 								end
 							else
-								if attacking_me or d <= 260 then
-									unit_threat = phys_hit * 0.80
-									if attacking_me then unit_imm = phys_hit * 0.80 end
+								if attacking_me or d <= (atk_r + 90) then
+									unit_threat = phys_hit * 0.85
+									if attacking_me then unit_imm = phys_hit * 0.85 end
 								end
 							end
 
 							if unit_threat >= 18 then
-								local contrib = attacking_me and unit_threat or (unit_threat * ((is_hero or is_tower or is_rosh) and 0.78 or 0.55))
+								local contrib = attacking_me and unit_threat or (unit_threat * ((is_hero or is_tower or is_rosh) and 0.85 or 0.60))
 								total_burst = total_burst + contrib
 								immediate_burst = immediate_burst + unit_imm
-								if unit_threat > max_single then max_single = unit_threat end
+								if math.max(unit_threat, burst_atk) > max_single then
+									max_single = math.max(unit_threat, burst_atk)
+								end
 								if is_hero or is_tower or is_rosh then
 									local label = is_tower and "Tower" or (is_rosh and "Roshan" or (NPC.GetUnitName(u) or "Hero"):gsub("^npc_dota_hero_", ""))
 									threats[#threats + 1] = { name = label, dmg = math.floor(unit_threat + 0.5), active = attacking_me }
@@ -1952,8 +2071,9 @@ function H.scan_threats(me, now, force_scan)
 						safe_for_off = false
 						if not seen_idx[idx] then
 							seen_idx[idx] = true
-							local t_dmg = ((NPC.GetTrueMaximumDamage and NPC.GetTrueMaximumDamage(n)) or 115) * arm_m
+							local t_dmg = math.max(0, ((NPC.GetTrueMaximumDamage and NPC.GetTrueMaximumDamage(n)) or 115) * arm_m - blk * 0.5)
 							total_burst = total_burst + t_dmg
+							if t_dmg > max_close_hit then max_close_hit = t_dmg end
 							if t_dmg > max_single then max_single = t_dmg end
 							threats[#threats + 1] = { name = "Tower", dmg = math.floor(t_dmg + 0.5), active = NPC.IsAttacking(n) }
 						end
@@ -1975,24 +2095,23 @@ function H.scan_threats(me, now, force_scan)
 	state.last_max_single = max_single
 	state.max_close_hit = max_close_hit
 
-	-- 4. Compute Threshold:
-	--    Auto Calculation ON -> 100% automatic from ALL enemy stats (right-click, APS, crits, spells, procs)
-	--    Auto Calculation OFF -> uses strictly manual ui.hp_thr slider!
+	-- 4. Exact Dual-Threshold Formula:
+	--    Auto Calculation ON -> 100% automatic from all enemy stats, Spell Amp, approach reach, APS, block & barriers
+	--    Auto Calculation OFF -> strictly uses manual ui.hp_thr slider!
 	local is_huskar = ui.huskar_mode:Get() and NPC.GetUnitName(me) == "npc_dota_hero_huskar"
 	local raw_thr
 	local raw_protect
 
 	if ui.auto_thr:Get() then
-		local auto_floor = is_huskar and 120 or 165
-		local auto_cap = is_huskar and 475 or 505
-		local dot_pad = state.dot_active and (30 + state.dot_count * 22) or 0
-		local ping_pad = math.floor(ping * 280)
-		local focus_bonus = (hero_cnt >= 4 and 110) or (hero_cnt >= 3 and 75) or (hero_cnt >= 2 and 40) or 0
-		-- Keep toggle threshold safely above 1 heavy enemy hit (like 375 DMG Axe!) + margin!
-		local hit_floor = max_close_hit > 40 and (max_close_hit + 70) or 0
+		local auto_floor = is_huskar and 120 or 160
+		local auto_cap = is_huskar and 485 or 515
+		local dot_pad = state.dot_active and (25 * state.dot_count) or 0
+		local m_pad = math.floor(45 + 220 * (ping_out + ping_in) + dot_pad + 0.5)
+		local single_max = math.max(max_close_hit, melee_incoming_dmg)
 		local toggle_calc = math.floor(math.max(
-			auto_floor + (immediate_burst * 0.65) + focus_bonus + dot_pad + ping_pad,
-			hit_floor + focus_bonus + dot_pad + ping_pad
+			auto_floor,
+			single_max * 1.15 + m_pad,
+			140 + 0.65 * immediate_burst
 		) + 0.5)
 		if axe_floor > 0 then
 			toggle_calc = math.max(toggle_calc, math.floor(axe_floor))
@@ -2000,9 +2119,9 @@ function H.scan_threats(me, now, force_scan)
 		end
 		raw_thr = H.clamp(toggle_calc, auto_floor, auto_cap)
 
-		local multi_mult = (hero_cnt >= 4 and 1.05) or (hero_cnt >= 2 and 0.90) or 0.78
-		local burst_val = math.max(max_single * 1.02, total_burst * multi_mult)
-		raw_protect = H.clamp(math.floor(240 + burst_val + dot_pad + ping_pad + 0.5), 280, 1600)
+		local focus_extra = 50 * math.max(0, focus_cnt - 1)
+		local surv_calc = math.floor(total_burst + m_pad + focus_extra - shield_absorb + 0.5)
+		raw_protect = H.clamp(surv_calc, 280, 1600)
 	else
 		local manual_t = ui.hp_thr:Get() or 280
 		raw_thr = manual_t
