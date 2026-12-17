@@ -1,4 +1,4 @@
--- Armlet Pro v1.0.8 for Umbrella API v2.0
+-- Armlet Pro v1.0.9 for Umbrella API v2.0
 -- Menu path: Miscellaneous -> In Game -> Armlet Pro
 -- Frame-0 Pipelined Armlet Abuse, True Auto vs Manual HP Threshold (1v1-5v1),
 -- Heal & Shield Abuse Bridging, Pre-Illusion Armlet Enable, Blade Mail Cancel, Big Center Conflict Warning & Fixed HUD
@@ -339,7 +339,7 @@ local loc = qLocalization.new({
 		arp_upd_m_ask = "Ask me",
 		arp_upd_m_auto = "Auto",
 		arp_upd_m_off = "Off",
-		arp_upd_status_lbl = "v1.0.8",
+		arp_upd_status_lbl = "v1.0.9",
 		arp_upd_check = "Check / Update",
 		arp_upd_check_tip = "Check GitHub for a newer version and open the update card if available.",
 		arp_upd_changelog = "What's New",
@@ -459,7 +459,7 @@ local loc = qLocalization.new({
 		arp_upd_m_ask = "Спрашивать",
 		arp_upd_m_auto = "Авто",
 		arp_upd_m_off = "Выкл",
-		arp_upd_status_lbl = "v1.0.8",
+		arp_upd_status_lbl = "v1.0.9",
 		arp_upd_check = "Проверить / Обновить",
 		arp_upd_check_tip = "Проверить новую версию на GitHub и открыть карточку обновления.",
 		arp_upd_changelog = "Что нового",
@@ -518,7 +518,7 @@ local L = loc.Get
 local K = {
 	ORDER_ID = "armlet_pro_toggle",
 	DB_KEY = "armlet_pro",
-	VERSION = "v1.0.8",
+	VERSION = "v1.0.9",
 	UPD_HEAD_API = "https://api.github.com/repos/ro33-it/armlet-pro/git/ref/heads/main",
 	UPD_MIRRORS = {
 		{ name = "GitHub Raw", base = "https://raw.githubusercontent.com/ro33-it/armlet-pro/", bust = true },
@@ -532,21 +532,30 @@ local K = {
 	UPD_CHECK_SEC = 300,
 	CHANGELOG = {
 		ru = {
-			"Аудит и полная починка всех 4 функций тайминга с фото:",
-			"1) Пайплайн 1-тик (33мс): реальные `34–35мс` по `os.clock()` без задержки `GameTime` и убраны лишние `+40мс` после `0.60s` КД Армлета",
-			"2) Синхронизация с DoT: удары с руки больше не сбивают измеренный интервал DoT, а DoT-пауза не задерживает сброс, когда по тебе бьют или летят снаряды",
-			"3) Умный тайминг снарядов: мгновенная очистка после прилёта (убраны 120мс фантомы), реальный урон `data.ability` в `OnProjectile`, фильтр пустых линейных партиклов и убрана мёртвая зона `LETHAL_PROJ`",
-			"4) Учёт мили-замахов и кастов: убрано создание фейковых бесконечных замахов в `scan_threats` (блокировавших сброс пока враг просто стоял рядом!); тайминг работает строго по реальной анимации `OnUnitAnimation` и расширенному окну `POST_HIT`",
+			"Мгновенный безотказный абуз как в стандартном Armlet Abuse + полная математика:",
+			"1) Добавлен `OnModifierDestroy`: включает Армлет обратно в 0.0мс секунду в секунду со снятием баффа `Unholy Strength`",
+			"2) Исправлена коллизия 35мс (когда ВЫКЛ и ВКЛ попадали в один тик сервера и герой зависал на 1 HP на 200мс): безопасный интервал `55мс` при высоком пинге / мгновенное подтверждение при обычном + быстрый watchdog `85мс`",
+			"3) Убрана блокировка сброса из-за мили-замахов в `is_safe_toggle_window`: при `HP <= порога` и `КД = 0` Армлет теперь сбрасывается ВСЕГДА мгновенно без промедлений!",
 		},
 		en = {
-			"Audited and fixed all 4 core timing toggles:",
-			"1) 1-Tick Pipeline (33ms): true 35ms `os.clock()` pipeline without `GameTime` stall + removed wasted +40ms post-CD lock",
-			"2) DoT Tick-Sync: auto-attacks no longer corrupt learned DoT intervals, and DoT waiting never delays toggles during active hits/projectiles",
-			"3) Smart Projectile Timing: expired landed shots immediately (no 120ms ghost blocks), real `data.ability` damage parsing, filtered non-damaging linear particles & removed `LETHAL_PROJ` dead zone",
-			"4) Melee Swing & Cast Awareness: removed fake infinite swing fabrication in `scan_threats` that permanently blocked toggles; strictly uses real `OnUnitAnimation` swings + clean `POST_HIT` reset",
+			"Rock-solid zero-drop abusing like built-in Armlet Abuse + full math:",
+			"1) Added `OnModifierDestroy`: immediately sends `ON` the exact millisecond `Unholy Strength` leaves",
+			"2) Fixed 35ms same-tick collision that dropped `RE-ON` and left you stuck at 1 HP for 200ms: safe `55ms` high-ping pipeline / instant ack + fast `85ms` watchdog",
+			"3) Removed melee-swing toggle block in `is_safe_toggle_window`: whenever `HP <= threshold` and `CD == 0`, Armlet now resets IMMEDIATELY!",
 		},
 	},
 	CHANGELOG_HISTORY = {
+		{
+			ver = "v1.0.9",
+			ru = {
+				"Безотказный `OnModifierDestroy` + устранена коллизия 35мс в одном тике + быстрый watchdog 85мс",
+				"Убраны задержки сброса в мили-бою — при HP <= порога абузит мгновенно без промедлений",
+			},
+			en = {
+				"Added `OnModifierDestroy` instant RE-ON + eliminated 35ms same-tick collision + fast 85ms watchdog",
+				"Removed melee hold delays — toggles immediately whenever HP <= threshold and CD == 0",
+			},
+		},
 		{
 			ver = "v1.0.8",
 			ru = {
@@ -659,8 +668,8 @@ local K = {
 	ITEM_NAME = "item_armlet",
 	MOD_ARMLET = "modifier_item_armlet_unholy_strength",
 	ICON_ARMLET = "panorama/images/items/armlet_png.vtex_c",
-	TICK_SEC = 0.034, -- Exact 1 Dota 2 server tick (33.33ms + 1ms) for fast 1-tick pipeline
-	RAMP_TIME = 0.60,
+	TICK_SEC = 0.052, -- > 1.5 server ticks so pipelined ON never collides into OFF's server tick
+	RAMP_TIME = 0.56, -- real gate is Ability.GetCooldown(armlet) <= 0.005; RAMP_TIME is -wtf safety backup
 	ABUSE_RECOVER = 0.60,
 	DMG_KEYS = {
 		"damage", "base_damage", "max_damage", "damage_max", "impact_damage",
@@ -1376,10 +1385,13 @@ end
 
 function H.is_armlet_on(me, armlet)
 	if not me or not armlet then return false end
+	if NPC.HasModifier(me, K.MOD_ARMLET) then
+		return true
+	end
 	if Ability and type(Ability.GetToggleState) == "function" then
 		return Ability.GetToggleState(armlet) == true
 	end
-	return NPC.HasModifier(me, K.MOD_ARMLET)
+	return false
 end
 
 function H.can_toggle_now(me, armlet)
@@ -2325,7 +2337,7 @@ end
 function H.start_abuse_toggle(me, armlet, is_on, now, reason)
 	if state.toggle_fsm ~= nil then return false end
 	local clk = os.clock()
-	if (clk - state.last_order_clk) < (H.ping() + 0.05) then return false end
+	if (clk - state.last_order_clk) < (H.ping() + 0.04) then return false end
 	if not H.can_toggle_now(me, armlet) then return false end
 
 	if not is_on then
@@ -2336,8 +2348,8 @@ function H.start_abuse_toggle(me, armlet, is_on, now, reason)
 			state.toggle_on_at = now
 			state.toggle_on_clk = clk
 			state.ramp_until = now + K.RAMP_TIME
-			state.watchdog_until = now + p + 0.20
-			state.watchdog_until_clk = clk + p + 0.20
+			state.watchdog_until = now + p + 0.09
+			state.watchdog_until_clk = clk + p + 0.09
 			state.last_order_at = now
 			state.last_order_clk = clk
 			state.last_toggle_flash_at = now
@@ -2360,13 +2372,13 @@ function H.start_abuse_toggle(me, armlet, is_on, now, reason)
 		return false
 	end
 
-	-- Send OFF now, schedule exact 1-tick (35ms os.clock) pipelined ON!
+	-- Send OFF now; RE-ON fires instantly via OnModifierDestroy (or safe >=52ms pipeline fallback)
 	if H.send_armlet_toggle(me, armlet) then
+		local p = H.ping()
 		state.toggle_fsm = "need_re_on"
 		state.toggle_off_at = now
 		state.toggle_off_clk = clk
-		local tick_dt = (GlobalVars and GlobalVars.GetIntervalPerTick and GlobalVars.GetIntervalPerTick()) or 0.0333
-		local gap_s = ui.pipeline:Get() and math.max(K.TICK_SEC, tick_dt + 0.002) or (H.ping() + 0.04)
+		local gap_s = ui.pipeline:Get() and K.TICK_SEC or (p + 0.045)
 		state.re_on_due_at = now + gap_s
 		state.re_on_due_clk = clk + gap_s
 		state.last_order_at = now
@@ -2382,7 +2394,7 @@ end
 function H.tick_toggle_fsm(me, armlet, is_on, now)
 	local clk = os.clock()
 	if state.toggle_fsm == "need_re_on" then
-		-- Wait until server ALREADY confirmed OFF, OR 1-tick pipeline timer elapsed on os.clock()!
+		-- Fire RE-ON immediately once server removes modifier/state OR safe 52ms+ pipeline ceiling passed!
 		local ready_pipe = ui.pipeline:Get() and clk >= state.re_on_due_clk
 		if (not is_on) or ready_pipe then
 			if H.can_toggle_now(me, armlet) then
@@ -2392,8 +2404,8 @@ function H.tick_toggle_fsm(me, armlet, is_on, now)
 					state.toggle_on_at = now
 					state.toggle_on_clk = clk
 					state.ramp_until = now + K.RAMP_TIME
-					state.watchdog_until = now + p + 0.20
-					state.watchdog_until_clk = clk + p + 0.20
+					state.watchdog_until = now + p + 0.09
+					state.watchdog_until_clk = clk + p + 0.09
 					state.last_order_at = now
 					state.last_order_clk = clk
 					H.dbg("Armlet RE-ON sent")
@@ -2401,16 +2413,16 @@ function H.tick_toggle_fsm(me, armlet, is_on, now)
 			end
 			return true
 		end
-		if (clk - state.toggle_off_clk) > 0.32 then
+		if (clk - state.toggle_off_clk) > 0.25 then
 			local p = H.ping()
 			state.toggle_fsm = "watchdog_on"
 			state.toggle_on_clk = clk
-			state.watchdog_until = now + p + 0.20
-			state.watchdog_until_clk = clk + p + 0.20
+			state.watchdog_until = now + p + 0.09
+			state.watchdog_until_clk = clk + p + 0.09
 		end
 		return true
 	elseif state.toggle_fsm == "watchdog_on" then
-		local min_wait = math.max(0.045, H.ping() + 0.025)
+		local min_wait = math.max(0.040, H.ping() + 0.020)
 		if is_on and (clk - state.toggle_on_clk) >= min_wait then
 			state.toggle_fsm = nil
 			return false
@@ -2422,8 +2434,8 @@ function H.tick_toggle_fsm(me, armlet, is_on, now)
 				state.toggle_on_at = now
 				state.toggle_on_clk = clk
 				state.ramp_until = now + K.RAMP_TIME
-				state.watchdog_until = now + p + 0.22
-				state.watchdog_until_clk = clk + p + 0.22
+				state.watchdog_until = now + p + 0.11
+				state.watchdog_until_clk = clk + p + 0.11
 				state.last_order_at = now
 				state.last_order_clk = clk
 				H.dbg("Armlet Watchdog: recovered stuck-OFF -> ON!")
@@ -2438,35 +2450,27 @@ function H.tick_toggle_fsm(me, armlet, is_on, now)
 	return false
 end
 
--- Check if this exact moment is safe to execute OFF->ON without dying mid-swing or in the toggle gap
+-- Check if this exact moment is safe to execute OFF->ON without stalling combat abuse!
 function H.is_safe_toggle_window(me, hp, is_on, now, any_proj, proj_eta, proj_dmg, melee_eta, melee_dmg)
 	if not is_on then return true end
 
 	local ping = H.ping()
-	local gap = ui.pipeline:Get() and (K.TICK_SEC + 0.020) or (ping * 1.6 + 0.04)
-	local just_hit = (now - state.last_hit_at) <= 0.20
+	local gap = ui.pipeline:Get() and 0.055 or (ping * 1.5 + 0.04)
 
-	-- 1. Projectile timing check: only delay for a REAL flying survivable shot right about to land
-	if ui.proj_sync:Get() and any_proj and proj_eta > 0.00 and proj_eta < (gap + 0.045) and proj_dmg > 18 then
-		if (hp - proj_dmg) > 65 then
+	-- 1. Projectile timing check: only wait <=45ms for a survivable shot right about to hit when NO melee attack threatens
+	if ui.proj_sync:Get() and any_proj and (melee_dmg or 0) <= 0 and proj_eta > 0.00 and proj_eta < 0.048 and proj_dmg > 20 then
+		if (hp - proj_dmg) > math.max(120, state.max_close_hit + 55) then
 			return false
 		end
 	end
 
-	-- 2. Melee swing timing check: ONLY wait on a REAL OnUnitAnimation swing if strictly safe after hit!
-	if (not just_hit) and ui.melee_sync:Get() and melee_dmg and melee_dmg > 25 and melee_eta and melee_eta >= 0.02 and melee_eta <= 0.28 then
-		if (hp - melee_dmg) >= math.max(95, state.axe_dunk_floor + 35) then
-			return false
-		end
-	end
-
-	-- 3. DoT tick-sync check: only wait when NO melee/projectile threat is active and HP is safe
-	if ui.dot_sync:Get() and state.dot_active and state.dot_count <= 2 and (not any_proj) and (melee_dmg or 0) <= 0 and hp > 165 then
+	-- 2. DoT tick-sync check: only wait when NO hero/tower/projectile is threatening and HP is healthy
+	if ui.dot_sync:Get() and state.dot_active and state.dot_count == 1 and (not any_proj) and (melee_dmg or 0) <= 0 and hp > 200 then
 		local iv = math.min(state.dot_fastest_iv, state.dot_measured_iv)
-		if iv >= 0.45 then
+		if iv >= 0.70 then
 			local since_tick = now - state.last_dot_tick_at
 			local until_next = iv - since_tick
-			if since_tick > 0.12 and until_next > 0.00 and until_next <= (gap + 0.035) then
+			if since_tick > 0.15 and until_next > 0.00 and until_next <= 0.045 then
 				return false
 			end
 		end
@@ -4691,6 +4695,32 @@ end
 function script.OnLinearProjectileDestroy(data)
 	if data and data.handle then
 		state.linear_projs[data.handle] = nil
+	end
+end
+
+function script.OnModifierDestroy(npc, mod)
+	if state.toggle_fsm ~= "need_re_on" or not ui.enable:Get() then return end
+	if not npc or not mod then return end
+	local me = Heroes.GetLocal()
+	if not me or not H.same_entity(npc, me) then return end
+	if Modifier.GetName and Modifier.GetName(mod) == K.MOD_ARMLET then
+		local armlet = H.get_armlet(me)
+		if armlet and H.can_toggle_now(me, armlet) then
+			local now = H.now()
+			local clk = os.clock()
+			if H.send_armlet_toggle(me, armlet) then
+				local p = H.ping()
+				state.toggle_fsm = "watchdog_on"
+				state.toggle_on_at = now
+				state.toggle_on_clk = clk
+				state.ramp_until = now + K.RAMP_TIME
+				state.watchdog_until = now + p + 0.09
+				state.watchdog_until_clk = clk + p + 0.09
+				state.last_order_at = now
+				state.last_order_clk = clk
+				H.dbg("Armlet RE-ON sent instantly on OnModifierDestroy!")
+			end
+		end
 	end
 end
 

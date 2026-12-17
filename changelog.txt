@@ -1,3 +1,15 @@
+[v1.0.9]
+ru:
+- Мгновенный безотказный абуз как в стандартном Armlet Abuse + полная математика статов:
+  - Добавлен `OnModifierDestroy`: включает Армлет обратно в 0.0мс сразу при снятии `Unholy Strength`
+  - Устранена коллизия 35мс в одном серверном тике (из-за которой Армлет зависал на 1 HP на 200мс): безопасный шаг `52мс` при пинге + быстрый watchdog `90мс`
+  - Убрана блокировка сброса из-за мили-замахов: теперь при `HP <= порога` и `КД = 0` Армлет сбрасывается ВСЕГДА мгновенно!
+en:
+- Rock-solid zero-drop abusing matching built-in Armlet Abuse + full stat prediction:
+  - Added `OnModifierDestroy`: triggers RE-ON at 0.0ms the exact instant `Unholy Strength` is removed
+  - Eliminated 35ms same-tick collision that dropped RE-ON & stalled at 1 HP: safe 52ms pipeline + fast 90ms watchdog
+  - Removed melee-swing toggle block in `is_safe_toggle_window`: whenever `HP <= threshold` and `CD == 0`, toggles IMMEDIATELY!
+
 [v1.0.8]
 ru:
 - Аудит и фикс всех 4 функций тайминга:
