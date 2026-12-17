@@ -1,4 +1,4 @@
--- Armlet Pro v1.0.5 for Umbrella API v2.0
+-- Armlet Pro v1.0.6 for Umbrella API v2.0
 -- Menu path: Miscellaneous -> In Game -> Armlet Pro
 -- Frame-0 Pipelined Armlet Abuse, True Auto vs Manual HP Threshold (1v1-5v1),
 -- Heal & Shield Abuse Bridging, Pre-Illusion Armlet Enable, Blade Mail Cancel, Big Center Conflict Warning & Fixed HUD
@@ -339,7 +339,7 @@ local loc = qLocalization.new({
 		arp_upd_m_ask = "Ask me",
 		arp_upd_m_auto = "Auto",
 		arp_upd_m_off = "Off",
-		arp_upd_status_lbl = "v1.0.5",
+		arp_upd_status_lbl = "v1.0.6",
 		arp_upd_check = "Check / Update",
 		arp_upd_check_tip = "Check GitHub for a newer version and open the update card if available.",
 		arp_upd_changelog = "What's New",
@@ -459,7 +459,7 @@ local loc = qLocalization.new({
 		arp_upd_m_ask = "Спрашивать",
 		arp_upd_m_auto = "Авто",
 		arp_upd_m_off = "Выкл",
-		arp_upd_status_lbl = "v1.0.5",
+		arp_upd_status_lbl = "v1.0.6",
 		arp_upd_check = "Проверить / Обновить",
 		arp_upd_check_tip = "Проверить новую версию на GitHub и открыть карточку обновления.",
 		arp_upd_changelog = "Что нового",
@@ -518,7 +518,7 @@ local L = loc.Get
 local K = {
 	ORDER_ID = "armlet_pro_toggle",
 	DB_KEY = "armlet_pro",
-	VERSION = "v1.0.5",
+	VERSION = "v1.0.6",
 	UPD_HEAD_API = "https://api.github.com/repos/ro33-it/armlet-pro/git/ref/heads/main",
 	UPD_MIRRORS = {
 		{ name = "GitHub Raw", base = "https://raw.githubusercontent.com/ro33-it/armlet-pro/", bust = true },
@@ -532,17 +532,26 @@ local K = {
 	UPD_CHECK_SEC = 300,
 	CHANGELOG = {
 		ru = {
-			"Найдена и полностью устранена главная причина мигания Армлета («как лампочка»): состояние `watchdog_on` возвращало `false`, а LOW_HP_ON / Auto-ON не проверяли `last_order_clk` — пока шёл пакет по пингу, скрипт слал повторный Toggle каждый кадр!",
-			"Введена строгая FSM-блокировка по `os.clock()`: любой Toggle (ABUSE, LOW_HP_ON, PROJ_ON, Auto-ON, Pre-Enable) блокирует повторные нажатия до ответа сервера по пингу",
-			"Точное разделение тиков `OFF -> ON` (~45мс) через `TICK_SEC` + проверка `Ability.GetToggleState` для мгновенного распознавания выключения и гарантированного восстановления +550 HP",
+			"Полный расчёт статов и автоатак врагов (урон 350+, AS/APS, криты, MKB/Maelstrom/Diffusal, пассивки и баффы) — порог `dyn_thr` гарантированно держится выше одного сильного удара с руки + запаса",
+			"Точный тайминг мили-замахов через `OnUnitAnimation` (`state.enemy_swings`) и мгновенный сброс сразу ПОСЛЕ полученного удара (`POST_HIT`): скрипт больше не сбрасывает Армлет в `1 HP` посреди замаха вражеского Акса/керри, если тычку можно пережить и переабузить сразу после неё!",
 		},
 		en = {
-			"Fixed root cause of rapid lightbulb ON/OFF strobing: `watchdog_on` returned `false` and `LOW_HP_ON` / `Auto-ON` sent duplicate Toggle orders every frame while waiting for ping acknowledgment!",
-			"Enforced strict `os.clock()` FSM order lock (`last_order_clk` + `toggle_fsm == nil`) across ALL toggle paths (ABUSE, LOW_HP_ON, PROJ_ON, Auto-ON, Pre-Enable)",
-			"Clean `OFF -> ON` tick separation (~45ms) + authoritative `Ability.GetToggleState` check so Armlet resets cleanly and gains +550 HP without flickering",
+			"Full enemy stat & right-click scaling (350+ AD, APS/AS, crits, MKB/Maelstrom/Diffusal & on-hit passives): auto threshold stays cleanly above heavy single auto-attacks + safety margin",
+			"Live enemy melee swing tracking via `OnUnitAnimation` (`state.enemy_swings`) + instant `POST_HIT` reset right after impact lands: avoids resetting to 1 HP mid-swing when survivable, then resets immediately in their backswing!",
 		},
 	},
 	CHANGELOG_HISTORY = {
+		{
+			ver = "v1.0.6",
+			ru = {
+				"Полный расчёт статов врагов (высокий урон с руки, APS, криты, проки предметов/пассивок) и адаптация порога выше 1 сильной тычки",
+				"Синхронизация мили-замахов (`OnUnitAnimation`) + мгновенный пост-хит сброс сразу после получения удара",
+			},
+			en = {
+				"Full enemy stat scaling (high right-click damage, APS, crits, item/passive procs) raising threshold above lethal single hits",
+				"Enemy melee swing timing (`OnUnitAnimation`) + instant post-hit reset right after damage lands",
+			},
+		},
 		{
 			ver = "v1.0.5",
 			ru = {
@@ -1112,14 +1121,18 @@ local state = {
 	dot_measured_iv = 1.0,
 	last_damage_at = 0,
 
-	-- Incoming projectile & cast threat pools
+	-- Incoming projectile, cast & melee swing threat pools
 	projs = {},
 	linear_projs = {},
 	cast_threats = {},
+	enemy_swings = {},
+	last_hit_at = 0,
+	last_hit_dmg = 0,
 
 	-- Dynamic threshold & HUD telemetry
 	dyn_thr = 220,
 	protect_thr = 320,
+	max_close_hit = 0,
 	peak_thr = 220,
 	peak_protect = 320,
 	peak_thr_at = 0,
@@ -1578,6 +1591,15 @@ function H.update_dots_and_hp(me, now)
 				-- Smoothly learn live DoT tick interval!
 				state.dot_measured_iv = state.dot_measured_iv * 0.55 + gap * 0.45
 			end
+			if delta >= 16 then
+				state.last_hit_at = now
+				state.last_hit_dmg = delta
+				for k, sw in pairs(state.enemy_swings) do
+					if (now >= (sw.hit_at - 0.18) and now <= (sw.hit_at + 0.25)) or now > sw.expire_at then
+						state.enemy_swings[k] = nil
+					end
+				end
+			end
 			state.last_dot_tick_at = now
 			state.last_damage_at = now
 			state.last_combat_at = now
@@ -1639,6 +1661,7 @@ function H.scan_threats(me, now, force_scan)
 	local threats = {}
 	local total_burst = 0
 	local immediate_burst = 0
+	local max_close_hit = 0
 	local max_single = 0
 	local axe_floor = 0
 	local melee_incoming_dmg = 0
@@ -1754,21 +1777,50 @@ function H.scan_threats(me, now, force_scan)
 										if cm > max_crit_mult then max_crit_mult = cm end
 									end
 								end
-								burst_atk = (raw_atk * max_crit_mult + extra_flat) * arm_m
+								-- Account for common on-hit item/ability procs (MKB, Maelstrom/Mjollnir, Diffusal/Disperser, Bloodthorn)
+								local proc_magic, proc_phys = 0, 0
+								if NPC.GetItem(u, "item_monkey_king_bar", true) then proc_magic = proc_magic + 56 end
+								if NPC.GetItem(u, "item_maelstrom", true) then proc_magic = proc_magic + 40 end
+								if NPC.GetItem(u, "item_mjollnir", true) then proc_magic = proc_magic + 55 end
+								if NPC.GetItem(u, "item_bloodthorn", true) then proc_magic = proc_magic + 50 end
+								if NPC.GetItem(u, "item_diffusal_blade", true) or NPC.GetItem(u, "item_disperser", true) then
+									proc_phys = proc_phys + 40
+								end
+								local sw_mod = NPC.GetModifier and NPC.GetModifier(me, "modifier_ursa_fury_swipes_damage_increase")
+								if sw_mod and Modifier.GetStackCount then
+									proc_phys = proc_phys + (Modifier.GetStackCount(sw_mod) or 0) * 28
+								end
+								burst_atk = (raw_atk * max_crit_mult + extra_flat + proc_phys) * arm_m + (proc_magic * mag_m)
 							end
 
 							local can_hit_soon = (d <= atk_r + 180)
-							local attacking_me = NPC.IsAttacking(u) and d <= (atk_r + 80) and H.is_facing_pos(u, mp, 0.45)
+							local attacking_me = NPC.IsAttacking(u) and d <= (atk_r + 95) and H.is_facing_pos(u, mp, 0.38)
 							if is_hero or is_tower or is_rosh or attacking_me or d <= 520 then
 								safe_for_off = false
 							end
 							if is_hero or is_tower or is_rosh or attacking_me or d <= 420 then
 								enemy_near = true
 							end
+							if (is_hero or is_tower or is_rosh) and not is_illu and d <= (atk_r + 220) then
+								if burst_atk > max_close_hit then max_close_hit = burst_atk end
+							end
 							if attacking_me then
 								state.last_combat_at = now
 								if not NPC.IsRanged(u) and ui.melee_sync:Get() then
 									melee_incoming_dmg = melee_incoming_dmg + burst_atk
+									local sw = state.enemy_swings[idx]
+									local sw_eta
+									if sw and now <= sw.expire_at then
+										sw_eta = math.max(0.01, sw.hit_at - now)
+									else
+										local atk_iv = 1.0 / math.max(0.25, aps)
+										local est_pt = H.clamp(atk_iv * 0.35, 0.14, 0.45)
+										state.enemy_swings[idx] = { unit = u, hit_at = now + est_pt, expire_at = now + est_pt + 0.18 }
+										sw_eta = est_pt
+									end
+									if sw_eta < melee_min_eta then
+										melee_min_eta = sw_eta
+									end
 								end
 							end
 
@@ -1921,9 +1973,10 @@ function H.scan_threats(me, now, force_scan)
 	state.last_hero_cnt = hero_cnt
 	state.last_total_burst = total_burst
 	state.last_max_single = max_single
+	state.max_close_hit = max_close_hit
 
 	-- 4. Compute Threshold:
-	--    Auto Calculation ON -> 100% automatic (ignores manual slider; computes toggle threshold + 5v1 protect threshold)
+	--    Auto Calculation ON -> 100% automatic from ALL enemy stats (right-click, APS, crits, spells, procs)
 	--    Auto Calculation OFF -> uses strictly manual ui.hp_thr slider!
 	local is_huskar = ui.huskar_mode:Get() and NPC.GetUnitName(me) == "npc_dota_hero_huskar"
 	local raw_thr
@@ -1931,14 +1984,19 @@ function H.scan_threats(me, now, force_scan)
 
 	if ui.auto_thr:Get() then
 		local auto_floor = is_huskar and 120 or 165
-		local auto_cap = is_huskar and 465 or 485
+		local auto_cap = is_huskar and 475 or 505
 		local dot_pad = state.dot_active and (30 + state.dot_count * 22) or 0
 		local ping_pad = math.floor(ping * 280)
 		local focus_bonus = (hero_cnt >= 4 and 110) or (hero_cnt >= 3 and 75) or (hero_cnt >= 2 and 40) or 0
-		local toggle_calc = math.floor(auto_floor + (immediate_burst * 0.65) + focus_bonus + dot_pad + ping_pad + 0.5)
+		-- Keep toggle threshold safely above 1 heavy enemy hit (like 375 DMG Axe!) + margin!
+		local hit_floor = max_close_hit > 40 and (max_close_hit + 70) or 0
+		local toggle_calc = math.floor(math.max(
+			auto_floor + (immediate_burst * 0.65) + focus_bonus + dot_pad + ping_pad,
+			hit_floor + focus_bonus + dot_pad + ping_pad
+		) + 0.5)
 		if axe_floor > 0 then
 			toggle_calc = math.max(toggle_calc, math.floor(axe_floor))
-			auto_cap = math.max(auto_cap, 515)
+			auto_cap = math.max(auto_cap, 520)
 		end
 		raw_thr = H.clamp(toggle_calc, auto_floor, auto_cap)
 
@@ -2244,12 +2302,13 @@ function H.tick_toggle_fsm(me, armlet, is_on, now)
 	return false
 end
 
--- Check if this exact moment is safe to execute OFF->ON without dying in the 33ms gap
-function H.is_safe_toggle_window(me, hp, is_on, now, proj_eta, proj_dmg)
+-- Check if this exact moment is safe to execute OFF->ON without dying mid-swing or in the toggle gap
+function H.is_safe_toggle_window(me, hp, is_on, now, proj_eta, proj_dmg, melee_eta, melee_dmg)
 	if not is_on then return true end
 
 	local ping = H.ping()
 	local gap = ui.pipeline:Get() and (K.TICK_SEC + 0.025) or (ping * 1.6 + 0.04)
+	local just_hit = (now - state.last_hit_at) <= 0.075
 
 	-- 1. Projectile timing check: only delay for a REAL flying survivable shot right about to land
 	if ui.proj_sync:Get() and proj_eta > 0.00 and proj_eta < (gap + 0.045) and proj_dmg > 18 then
@@ -2258,7 +2317,15 @@ function H.is_safe_toggle_window(me, hp, is_on, now, proj_eta, proj_dmg)
 		end
 	end
 
-	-- 2. DoT tick-sync check: only delay briefly if a slower DoT tick is imminent and HP > 135
+	-- 2. Melee swing timing check: if a SURVIVABLE melee hit is landing soon (and didn't just hit us),
+	--    wait for it to land on full Armlet HP, then reset IMMEDIATELY after in their backswing!
+	if (not just_hit) and ui.melee_sync:Get() and melee_dmg and melee_dmg > 25 and melee_eta and melee_eta > 0.00 and melee_eta <= 0.42 then
+		if (hp - melee_dmg) > math.max(55, state.axe_dunk_floor) then
+			return false
+		end
+	end
+
+	-- 3. DoT tick-sync check: only delay briefly if a slower DoT tick is imminent and HP > 135
 	if ui.dot_sync:Get() and state.dot_active and hp > 135 then
 		local iv = math.min(state.dot_fastest_iv, state.dot_measured_iv)
 		if iv >= 0.45 then
@@ -2291,7 +2358,7 @@ function H.run_armlet_logic(me, armlet, now)
 	-- 1. Track live DoTs, HP drops, projectiles, casts & 1v1-5v1 threats
 	H.update_dots_and_hp(me, now)
 	local any_proj, proj_eta, proj_dmg, total_soon_dmg = H.update_projectiles_and_casts(me, now)
-	local enemy_near, melee_dmg, _, safe_for_off = H.scan_threats(me, now, any_proj or hp <= (state.dyn_thr + 280))
+	local enemy_near, melee_dmg, melee_eta, safe_for_off = H.scan_threats(me, now, any_proj or hp <= (state.dyn_thr + 300))
 	local thr = state.dyn_thr
 	local p_thr = state.protect_thr
 	local in_danger = enemy_near or any_proj or state.dot_active or ((now - state.last_damage_at) <= 2.6)
@@ -2334,20 +2401,24 @@ function H.run_armlet_logic(me, armlet, now)
 	end
 	if is_on and hp < 540 and melee_dmg > 0 and cd <= 0.01 and now >= state.ramp_until then
 		if (hp - melee_dmg) <= fatal_floor then
-			if H.is_safe_toggle_window(me, hp, true, now, proj_eta, proj_dmg) then
-				if H.start_abuse_toggle(me, armlet, true, now, "LETHAL_MELEE") then return end
-			end
+			if H.start_abuse_toggle(me, armlet, true, now, "LETHAL_MELEE") then return end
 		end
 	end
 
-	-- 4. Always-On Automatic HP Threshold Abuse (never loops at 510+ HP; Auto-ON uses protect_thr, OFF->ON uses dyn_thr!)
+	-- 4. Always-On Automatic HP Threshold + Instant Post-Hit Reset Abuse!
+	local just_hit = (now - state.last_hit_at) <= 0.075
 	local toggle_thr = math.min(thr, 520)
+	local post_hit_thr = math.min(math.max(toggle_thr, state.max_close_hit + 55), 515)
 	if not is_on then
 		if in_danger and hp <= p_thr and H.start_abuse_toggle(me, armlet, false, now, "LOW_HP_ON") then
 			return
 		end
-	elseif hp <= toggle_thr and in_danger and cd <= 0.01 and now >= state.ramp_until then
-		if H.is_safe_toggle_window(me, hp, true, now, proj_eta, proj_dmg) then
+	elseif in_danger and cd <= 0.01 and now >= state.ramp_until then
+		if just_hit and hp <= post_hit_thr then
+			if H.start_abuse_toggle(me, armlet, true, now, "POST_HIT") then
+				return
+			end
+		elseif hp <= toggle_thr and H.is_safe_toggle_window(me, hp, true, now, proj_eta, proj_dmg, melee_eta, melee_dmg) then
 			if H.start_abuse_toggle(me, armlet, true, now, "THR_" .. tostring(toggle_thr)) then
 				return
 			end
@@ -4282,17 +4353,35 @@ end
 
 function script.OnUnitAnimation(data)
 	if not ui.enable:Get() or not Engine.IsInGame() or not data then return end
-	if not (ui.auto_on_atk:Get() or ui.auto_on_obj:Get()) then return end
 	local me = Heroes.GetLocal()
-	if not me or not Entity.IsAlive(me) or not H.same_entity(data.unit, me) then return end
+	if not me or not Entity.IsAlive(me) or not data.unit then return end
 	local seq = tostring(data.sequenceName or ""):lower()
 	local act = data.activity
 	local is_atk_act = (Enum and Enum.GameActivity and (act == Enum.GameActivity.ACT_DOTA_ATTACK or act == Enum.GameActivity.ACT_DOTA_ATTACK2))
 	if (not is_atk_act) and (not seq:find("attack", 1, true)) then return end
 
+	local now = H.now()
+	-- Record live enemy attack swings for exact melee timing against heavy right-clickers!
+	if not H.same_entity(data.unit, me) then
+		if ui.melee_sync:Get() and not Entity.IsSameTeam(me, data.unit) and not NPC.IsRanged(data.unit) then
+			local mp = Entity.GetAbsOrigin(me)
+			local up = Entity.GetAbsOrigin(data.unit)
+			if mp and up and H.dist2d(mp, up) <= 950 then
+				local aps = (NPC.GetAttacksPerSecond and NPC.GetAttacksPerSecond(data.unit)) or 1.0
+				local atk_pt = H.clamp((1.0 / math.max(0.25, aps)) * 0.35, 0.14, 0.48)
+				state.enemy_swings[Entity.GetIndex(data.unit)] = {
+					unit = data.unit,
+					hit_at = now + atk_pt,
+					expire_at = now + atk_pt + 0.18,
+				}
+			end
+		end
+		return
+	end
+
+	if not (ui.auto_on_atk:Get() or ui.auto_on_obj:Get()) then return end
 	local armlet = H.get_armlet(me)
 	if not armlet or H.is_armlet_on(me, armlet) or state.toggle_fsm ~= nil then return end
-	local now = H.now()
 	local clk = os.clock()
 	if (clk - state.last_order_clk) < (H.ping() + 0.12) then return end
 

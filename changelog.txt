@@ -1,3 +1,11 @@
+[v1.0.6]
+ru:
+- Полный расчёт всех боевых статов врагов (высокий урон с руки 350+, APS, криты, MKB/Maelstrom/Mjollnir/Diffusal/Bloodthorn, пассивки) — динамический порог держится выше 1 сильной автоатаки + запаса
+- Трекинг мили-замахов врагов через `OnUnitAnimation` и мгновенный пост-хит сброс (`POST_HIT`): скрипт пережидает переживаемую тычку и сбрасывает Армлет сразу ПОСЛЕ удара (в окно до следующего замаха!), чтобы стабильно выживать даже против тяжёлых автоатакеров
+en:
+- Full enemy combat stat & auto-attack scaling (350+ AD, APS, crits, MKB/Maelstrom/Mjollnir/Diffusal/Bloodthorn & stacks): auto threshold keeps above heavy single auto-attacks + safety margin
+- Live enemy melee swing tracking (`OnUnitAnimation`) + instant `POST_HIT` reset right after impact lands: holds through survivable swings and resets cleanly in their backswing so you survive heavy right-clickers
+
 [v1.0.5]
 ru:
 - Найдена и устранена причина мигания Армлета («как лампочка»): состояние `watchdog_on` возвращало `false`, из-за чего во время ожидания пинга `LOW_HP_ON` и `Auto-ON` слали лишние Toggle на каждом кадре
