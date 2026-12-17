@@ -1,0 +1,5 @@
+[v1.0.0]
+ru:
+- Релиз Armlet Pro v1.0.0: пайплайн-переключение за 1 тик (33мс независимо от пинга), динамический авто-порог HP с расчётом реального урона через броню/резист, синхронизация с тиками DoT (Venomancer, Radiance, Rot, Viper и др.), умный тайминг вышек и снарядов (переключение сразу ПОСЛЕ несмертельного хита или ДО смертельного), защита от AA Ice Blast и Axe Culling Blade, режим Huskar, авто-ВКЛ в бою / авто-ВЫКЛ вне боя и перетаскиваемая HUD-плашка
+en:
+- Armlet Pro v1.0.0 release: 1-tick pipelined toggling (33ms gap regardless of ping), dynamic auto HP threshold with real armor/magic-resist damage calculation, DoT tick-sync (Venomancer, Radiance, Rot, Viper, etc.), smart tower & projectile timing (toggles right AFTER survivable hits or BEFORE lethal ones), Anti-AA Ice Blast & Anti-Axe Culling Blade protection, Huskar mode, combat Auto-ON / safe Auto-OFF, and draggable status HUD pill
