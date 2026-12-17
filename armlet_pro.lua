@@ -1,4 +1,4 @@
--- Armlet Pro v1.0.4 for Umbrella API v2.0
+-- Armlet Pro v1.0.5 for Umbrella API v2.0
 -- Menu path: Miscellaneous -> In Game -> Armlet Pro
 -- Frame-0 Pipelined Armlet Abuse, True Auto vs Manual HP Threshold (1v1-5v1),
 -- Heal & Shield Abuse Bridging, Pre-Illusion Armlet Enable, Blade Mail Cancel, Big Center Conflict Warning & Fixed HUD
@@ -339,7 +339,7 @@ local loc = qLocalization.new({
 		arp_upd_m_ask = "Ask me",
 		arp_upd_m_auto = "Auto",
 		arp_upd_m_off = "Off",
-		arp_upd_status_lbl = "v1.0.4",
+		arp_upd_status_lbl = "v1.0.5",
 		arp_upd_check = "Check / Update",
 		arp_upd_check_tip = "Check GitHub for a newer version and open the update card if available.",
 		arp_upd_changelog = "What's New",
@@ -459,7 +459,7 @@ local loc = qLocalization.new({
 		arp_upd_m_ask = "Спрашивать",
 		arp_upd_m_auto = "Авто",
 		arp_upd_m_off = "Выкл",
-		arp_upd_status_lbl = "v1.0.4",
+		arp_upd_status_lbl = "v1.0.5",
 		arp_upd_check = "Проверить / Обновить",
 		arp_upd_check_tip = "Проверить новую версию на GitHub и открыть карточку обновления.",
 		arp_upd_changelog = "Что нового",
@@ -518,7 +518,7 @@ local L = loc.Get
 local K = {
 	ORDER_ID = "armlet_pro_toggle",
 	DB_KEY = "armlet_pro",
-	VERSION = "v1.0.4",
+	VERSION = "v1.0.5",
 	UPD_HEAD_API = "https://api.github.com/repos/ro33-it/armlet-pro/git/ref/heads/main",
 	UPD_MIRRORS = {
 		{ name = "GitHub Raw", base = "https://raw.githubusercontent.com/ro33-it/armlet-pro/", bust = true },
@@ -532,19 +532,28 @@ local K = {
 	UPD_CHECK_SEC = 300,
 	CHANGELOG = {
 		ru = {
-			"Починен абуз Армлета: исправлена гонка тиков (TICK_SEC = 0.038 + проверка тика сервера) и зацикливание на 510 HP — теперь Армлет реально сбрасывается и восстанавливает +550 HP вместо быстрого мигания ВКЛ/ВЫКЛ",
-			"Переработан «Автоматический расчёт»: убраны ручные ползунки расчёта (скрипт сам выбирает все параметры и порог HP 1v1–5v1), а ручной «Порог здоровья» блокируется при включённом Авто-расчёте и используется только при его выключении",
-			"Полностью починена HUD-плашка: стабильный шрифт Inter, динамическая ширина под длинный текст и надёжное отображение всех надписей при включённом Армлете",
-			"Предупреждение о включённом встроенном Armlet Abuse вынесено из HUD-плашки в крупную красную надпись по центру экрана",
+			"Найдена и полностью устранена главная причина мигания Армлета («как лампочка»): состояние `watchdog_on` возвращало `false`, а LOW_HP_ON / Auto-ON не проверяли `last_order_clk` — пока шёл пакет по пингу, скрипт слал повторный Toggle каждый кадр!",
+			"Введена строгая FSM-блокировка по `os.clock()`: любой Toggle (ABUSE, LOW_HP_ON, PROJ_ON, Auto-ON, Pre-Enable) блокирует повторные нажатия до ответа сервера по пингу",
+			"Точное разделение тиков `OFF -> ON` (~45мс) через `TICK_SEC` + проверка `Ability.GetToggleState` для мгновенного распознавания выключения и гарантированного восстановления +550 HP",
 		},
 		en = {
-			"Fixed rapid ON/OFF toggling: separated 38ms + server-tick pipeline cleanly (`PrepareUnitOrders`) and eliminated infinite 510 HP re-toggle loop — properly abuses down to 1 HP and recovers +550 HP",
-			"Streamlined Automatic Calculation: removed manual calculation sliders (all parameters & 1v1-5v1 threshold are computed automatically), and Manual HP Threshold is disabled when Auto is ON",
-			"Fixed Status HUD Pill: switched to reliable Inter fonts & dynamic width calculation so labels never clip or vanish when Armlet is ON",
-			"Moved built-in Armlet Abuse conflict warning from the HUD pill to a large bold red banner in the center of the screen",
+			"Fixed root cause of rapid lightbulb ON/OFF strobing: `watchdog_on` returned `false` and `LOW_HP_ON` / `Auto-ON` sent duplicate Toggle orders every frame while waiting for ping acknowledgment!",
+			"Enforced strict `os.clock()` FSM order lock (`last_order_clk` + `toggle_fsm == nil`) across ALL toggle paths (ABUSE, LOW_HP_ON, PROJ_ON, Auto-ON, Pre-Enable)",
+			"Clean `OFF -> ON` tick separation (~45ms) + authoritative `Ability.GetToggleState` check so Armlet resets cleanly and gains +550 HP without flickering",
 		},
 	},
 	CHANGELOG_HISTORY = {
+		{
+			ver = "v1.0.5",
+			ru = {
+				"Устранено мигание Армлета как лампочки: `watchdog_on` теперь блокирует флуд приказами до подтверждения сервера по пингу",
+				"Строгая защита от двойных переключений через `os.clock()` (`last_order_clk`) во всех режимах и коллбэках",
+			},
+			en = {
+				"Fixed rapid lightbulb ON/OFF flickering: `watchdog_on` now locks duplicate toggle orders until server confirms ON across ping",
+				"Strict `os.clock()` double-toggle lock (`last_order_clk`) across all abuse & combat auto-ON paths",
+			},
+		},
 		{
 			ver = "v1.0.4",
 			ru = {
@@ -615,7 +624,7 @@ local K = {
 	ITEM_NAME = "item_armlet",
 	MOD_ARMLET = "modifier_item_armlet_unholy_strength",
 	ICON_ARMLET = "panorama/images/items/armlet_png.vtex_c",
-	TICK_SEC = 0.038, -- > 1 Dota 2 server tick (33.33ms) so OFF and ON never collapse into one tick
+	TICK_SEC = 0.044, -- ~1.3 server ticks so OFF and ON never coalesce into one server frame over UDP jitter
 	RAMP_TIME = 0.60,
 	ABUSE_RECOVER = 0.60,
 	DMG_KEYS = {
@@ -1062,6 +1071,7 @@ local state = {
 	last_game_time = nil,
 	last_scan_at = 0,
 	last_order_at = 0,
+	last_order_clk = 0,
 	last_heal_at = 0,
 	last_shield_at = 0,
 	last_stop_at = 0,
@@ -1080,9 +1090,11 @@ local state = {
 	toggle_off_at = 0,
 	toggle_on_at = 0,
 	toggle_off_clk = 0,
+	toggle_on_clk = 0,
 	re_on_due_at = 0,
 	re_on_due_clk = 0,
 	watchdog_until = 0,
+	watchdog_until_clk = 0,
 	ramp_until = 0,
 	last_toggle_flash_at = 0,
 	last_toggle_reason = "",
@@ -1288,8 +1300,8 @@ end
 
 function H.is_armlet_on(me, armlet)
 	if not me or not armlet then return false end
-	if Ability.GetToggleState and Ability.GetToggleState(armlet) then
-		return true
+	if Ability and type(Ability.GetToggleState) == "function" then
+		return Ability.GetToggleState(armlet) == true
 	end
 	return NPC.HasModifier(me, K.MOD_ARMLET)
 end
@@ -2117,17 +2129,23 @@ end
 -- Core Frame-0 Pipelined Armlet Toggle Execution
 -- ============================================================================
 function H.start_abuse_toggle(me, armlet, is_on, now, reason)
-	if not H.can_toggle_now(me, armlet) then return false end
+	if state.toggle_fsm ~= nil then return false end
 	local clk = os.clock()
+	if (clk - state.last_order_clk) < (H.ping() + 0.08) then return false end
+	if not H.can_toggle_now(me, armlet) then return false end
 
 	if not is_on then
-		-- Armlet is OFF -> single instant toggle ON (+550 HP over 0.60s!)
+		-- Armlet is OFF -> single instant toggle ON (+550 HP over 0.60s!) and LOCK until server acks!
 		if H.send_armlet_toggle(me, armlet) then
+			local p = H.ping()
 			state.toggle_fsm = "watchdog_on"
 			state.toggle_on_at = now
+			state.toggle_on_clk = clk
 			state.ramp_until = now + K.RAMP_TIME + 0.04
-			state.watchdog_until = now + H.ping() + 0.16
+			state.watchdog_until = now + p + 0.22
+			state.watchdog_until_clk = clk + p + 0.22
 			state.last_order_at = now
+			state.last_order_clk = clk
 			state.last_toggle_flash_at = now
 			state.last_toggle_reason = reason or "ON"
 			H.dbg("Armlet ON [" .. tostring(reason) .. "] HP=" .. tostring(Entity.GetHealth(me)))
@@ -2154,10 +2172,11 @@ function H.start_abuse_toggle(me, armlet, is_on, now, reason)
 		state.toggle_off_at = now
 		state.toggle_off_clk = clk
 		local tick_dt = (GlobalVars and GlobalVars.GetIntervalPerTick and GlobalVars.GetIntervalPerTick()) or 0.0333
-		local gap_s = ui.pipeline:Get() and math.max(K.TICK_SEC, tick_dt + 0.005) or (H.ping() + 0.04)
+		local gap_s = ui.pipeline:Get() and math.max(K.TICK_SEC, tick_dt + 0.012) or (H.ping() + 0.05)
 		state.re_on_due_at = now + gap_s
 		state.re_on_due_clk = clk + gap_s
 		state.last_order_at = now
+		state.last_order_clk = clk
 		state.last_toggle_flash_at = now
 		state.last_toggle_reason = reason or "ABUSE"
 		H.dbg("Armlet OFF->ON [" .. tostring(reason) .. "] HP=" .. tostring(Entity.GetHealth(me)) .. " thr=" .. tostring(state.dyn_thr))
@@ -2169,43 +2188,58 @@ end
 function H.tick_toggle_fsm(me, armlet, is_on, now)
 	local clk = os.clock()
 	if state.toggle_fsm == "need_re_on" then
-		-- Wait until server ALREADY confirmed OFF, OR next server tick AND >= 38ms os.clock elapsed!
+		-- Wait until server ALREADY confirmed OFF, OR pipelined next server tick elapsed!
 		local ready_pipe = ui.pipeline:Get() and clk >= state.re_on_due_clk and now > state.toggle_off_at
 		if (not is_on) or ready_pipe then
 			if H.can_toggle_now(me, armlet) then
 				if H.send_armlet_toggle(me, armlet) then
+					local p = H.ping()
 					state.toggle_fsm = "watchdog_on"
 					state.toggle_on_at = now
+					state.toggle_on_clk = clk
 					state.ramp_until = now + K.RAMP_TIME + 0.04
-					state.watchdog_until = now + H.ping() + 0.16
+					state.watchdog_until = now + p + 0.22
+					state.watchdog_until_clk = clk + p + 0.22
 					state.last_order_at = now
+					state.last_order_clk = clk
 					H.dbg("Armlet RE-ON sent")
 				end
 			end
 			return true
 		end
-		if (clk - state.toggle_off_clk) > 0.30 then
+		if (clk - state.toggle_off_clk) > 0.35 then
+			local p = H.ping()
 			state.toggle_fsm = "watchdog_on"
-			state.watchdog_until = now + 0.20
+			state.toggle_on_clk = clk
+			state.watchdog_until = now + p + 0.22
+			state.watchdog_until_clk = clk + p + 0.22
 		end
 		return true
 	elseif state.toggle_fsm == "watchdog_on" then
-		if is_on and (now - state.toggle_on_at) >= (H.ping() + 0.05) then
+		local min_wait = math.max(0.06, H.ping() + 0.06)
+		if is_on and (clk - state.toggle_on_clk) >= min_wait then
 			state.toggle_fsm = nil
 			return false
 		end
-		if now >= state.watchdog_until then
+		if clk >= state.watchdog_until_clk then
 			if (not is_on) and H.can_toggle_now(me, armlet) and (Ability.GetCooldown(armlet) or 0) <= 0.01 then
+				local p = H.ping()
 				H.send_armlet_toggle(me, armlet)
 				state.toggle_on_at = now
+				state.toggle_on_clk = clk
 				state.ramp_until = now + K.RAMP_TIME + 0.04
-				state.watchdog_until = now + H.ping() + 0.18
+				state.watchdog_until = now + p + 0.24
+				state.watchdog_until_clk = clk + p + 0.24
+				state.last_order_at = now
+				state.last_order_clk = clk
 				H.dbg("Armlet Watchdog: recovered stuck-OFF -> ON!")
 				return true
 			end
 			state.toggle_fsm = nil
+			return false
 		end
-		return false
+		-- LOCK ALL further toggle triggers until server confirms Armlet ON across ping!
+		return true
 	end
 	return false
 end
@@ -2321,7 +2355,8 @@ function H.run_armlet_logic(me, armlet, now)
 	end
 
 	-- 5. Smart Combat Auto-ON (attack orders, attack animations & live swinging at Heroes / Roshan / Towers)
-	if (not is_on) and (ui.auto_on_atk:Get() or ui.auto_on_obj:Get()) and (now - state.last_order_at) >= 0.12 then
+	local clk_now = os.clock()
+	if (not is_on) and state.toggle_fsm == nil and (ui.auto_on_atk:Get() or ui.auto_on_obj:Get()) and (clk_now - state.last_order_clk) >= (ping + 0.12) then
 		local want_on = false
 		local atk_r = (NPC.GetAttackRange(me) or 150) + (NPC.GetAttackRangeBonus(me) or 0) + 170
 		local mp = Entity.GetAbsOrigin(me)
@@ -2360,7 +2395,13 @@ function H.run_armlet_logic(me, armlet, now)
 		end
 		if want_on and H.can_toggle_now(me, armlet) then
 			if H.send_armlet_toggle(me, armlet) then
+				state.toggle_fsm = "watchdog_on"
+				state.toggle_on_at = now
+				state.toggle_on_clk = clk_now
+				state.watchdog_until = now + ping + 0.22
+				state.watchdog_until_clk = clk_now + ping + 0.22
 				state.last_order_at = now
+				state.last_order_clk = clk_now
 				state.last_combat_at = now
 				state.ramp_until = now + K.RAMP_TIME + 0.04
 				H.dbg("Auto-ON: Combat target")
@@ -2370,17 +2411,18 @@ function H.run_armlet_logic(me, armlet, now)
 	end
 
 	-- 6. Smart Auto-OFF when safely out of combat (never kills you, never turns off under AA Ice Blast / DoTs / projectiles!)
-	if is_on and ui.auto_off_safe:Get() and safe_for_off and (not any_proj) and (not state.dot_active) and (not state.ice_blast_active) then
+	if is_on and state.toggle_fsm == nil and ui.auto_off_safe:Get() and safe_for_off and (not any_proj) and (not state.dot_active) and (not state.ice_blast_active) then
 		local delay = ui.auto_off_delay:Get() or 3
 		local max_pct = ui.auto_off_hp:Get() or 85
 		local cur_pct = (hp / math.max(1, max_hp)) * 100
 		local safe_hp_floor = math.min(thr, 300) + 35
 		if (not NPC.IsAttacking(me)) and (not state.want_atk_target or now >= state.want_atk_until)
 			and (now - state.last_combat_at) >= delay and (now - state.last_damage_at) >= delay
-			and cur_pct <= max_pct and hp > safe_hp_floor and cd <= 0.01 and now >= state.ramp_until and (now - state.last_order_at) >= 0.35 then
+			and cur_pct <= max_pct and hp > safe_hp_floor and cd <= 0.01 and now >= state.ramp_until and (clk_now - state.last_order_clk) >= (ping + 0.35) then
 			if H.can_toggle_now(me, armlet) then
 				if H.send_armlet_toggle(me, armlet) then
 					state.last_order_at = now
+					state.last_order_clk = clk_now
 					H.dbg("Auto-OFF: Safe out of combat")
 					return
 				end
@@ -4158,14 +4200,22 @@ function script.OnPrepareUnitOrders(data)
 			state.want_atk_target = data.target
 			state.want_atk_until = now + 1.4
 			state.last_combat_at = now
-			if (not H.is_armlet_on(me, armlet)) and H.can_toggle_now(me, armlet) and (now - state.last_order_at) >= 0.12 then
+			local clk = os.clock()
+			if (not H.is_armlet_on(me, armlet)) and state.toggle_fsm == nil and H.can_toggle_now(me, armlet) and (clk - state.last_order_clk) >= (H.ping() + 0.12) then
 				local mp = Entity.GetAbsOrigin(me)
 				local tp = Entity.GetAbsOrigin(data.target)
 				local atk_r = (NPC.GetAttackRange(me) or 150) + (NPC.GetAttackRangeBonus(me) or 0) + 220
 				if mp and tp and H.dist2d(mp, tp) <= atk_r then
 					if H.send_armlet_toggle(me, armlet) then
+						local p = H.ping()
+						state.toggle_fsm = "watchdog_on"
+						state.toggle_on_at = now
+						state.toggle_on_clk = clk
+						state.watchdog_until = now + p + 0.22
+						state.watchdog_until_clk = clk + p + 0.22
 						state.last_order_at = now
-						state.ramp_until = now + K.RAMP_TIME - 0.01
+						state.last_order_clk = clk
+						state.ramp_until = now + K.RAMP_TIME + 0.04
 						H.dbg("Auto-ON: Attack order")
 					end
 				end
@@ -4196,12 +4246,19 @@ function script.OnPrepareUnitOrders(data)
 					if spec.is_bottle and not H.is_bottle_illusion(data.ability) then
 						valid_cast = false
 					end
-					if valid_cast and Ability.IsReady(data.ability) and H.can_toggle_now(me, armlet) then
+					if valid_cast and state.toggle_fsm == nil and Ability.IsReady(data.ability) and H.can_toggle_now(me, armlet) and (os.clock() - state.last_order_clk) >= (H.ping() + 0.12) then
 						if H.send_armlet_toggle(me, armlet) then
 							local clk = os.clock()
+							local p = H.ping()
+							state.toggle_fsm = "watchdog_on"
+							state.toggle_on_at = now
+							state.toggle_on_clk = clk
+							state.watchdog_until = now + p + 0.22
+							state.watchdog_until_clk = clk + p + 0.22
 							state.last_order_at = now
+							state.last_order_clk = clk
 							state.last_combat_at = now
-							state.ramp_until = now + K.RAMP_TIME - 0.01
+							state.ramp_until = now + K.RAMP_TIME + 0.04
 							state.pending_recast = {
 								order = data.order,
 								target = data.target,
@@ -4234,9 +4291,10 @@ function script.OnUnitAnimation(data)
 	if (not is_atk_act) and (not seq:find("attack", 1, true)) then return end
 
 	local armlet = H.get_armlet(me)
-	if not armlet or H.is_armlet_on(me, armlet) then return end
+	if not armlet or H.is_armlet_on(me, armlet) or state.toggle_fsm ~= nil then return end
 	local now = H.now()
-	if (now - state.last_order_at) < 0.12 then return end
+	local clk = os.clock()
+	if (clk - state.last_order_clk) < (H.ping() + 0.12) then return end
 
 	local mp = Entity.GetAbsOrigin(me)
 	if not mp then return end
@@ -4267,11 +4325,18 @@ function script.OnUnitAnimation(data)
 			end
 		end
 	end
-	if want_on and H.can_toggle_now(me, armlet) then
+	if want_on and state.toggle_fsm == nil and H.can_toggle_now(me, armlet) then
 		if H.send_armlet_toggle(me, armlet) then
+			local p = H.ping()
+			state.toggle_fsm = "watchdog_on"
+			state.toggle_on_at = now
+			state.toggle_on_clk = clk
+			state.watchdog_until = now + p + 0.22
+			state.watchdog_until_clk = clk + p + 0.22
 			state.last_order_at = now
+			state.last_order_clk = clk
 			state.last_combat_at = now
-			state.ramp_until = now + K.RAMP_TIME - 0.01
+			state.ramp_until = now + K.RAMP_TIME + 0.04
 			H.dbg("Auto-ON: Attack animation")
 		end
 	end

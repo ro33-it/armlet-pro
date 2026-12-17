@@ -1,3 +1,13 @@
+[v1.0.5]
+ru:
+- Найдена и устранена причина мигания Армлета («как лампочка»): состояние `watchdog_on` возвращало `false`, из-за чего во время ожидания пинга `LOW_HP_ON` и `Auto-ON` слали лишние Toggle на каждом кадре
+- Добавлена строгая FSM-блокировка по `os.clock()` (`last_order_clk` + `toggle_fsm == nil`) во всех путях переключения (ABUSE, LOW_HP_ON, PROJ_ON, Auto-ON, Pre-Enable, OnUnitAnimation)
+- Улучшено разделение тиков `OFF -> ON` (~44мс) и проверка `Ability.GetToggleState` для надёжного сброса до 1 HP и набора +550 HP
+en:
+- Fixed root cause of rapid lightbulb ON/OFF strobing: `watchdog_on` returned `false`, allowing `LOW_HP_ON` / `Auto-ON` to spam duplicate Toggle orders every frame while waiting on ping
+- Enforced strict `os.clock()` FSM order lock (`last_order_clk` + `toggle_fsm == nil`) across every toggle trigger & callback
+- Improved `OFF -> ON` tick separation (~44ms) and authoritative `Ability.GetToggleState` check for reliable 1 HP reset +550 HP recovery
+
 [v1.0.4]
 ru:
 - Починен настоящий абуз Армлета: исправлена гонка 1 тика (`TICK_SEC = 0.038` + обязательный тик сервера через `PrepareUnitOrders`) и зацикливание на 510 HP — Армлет больше не мигает быстро ВКЛ/ВЫКЛ, а стабильно сбрасывается и поднимает HP на +550
