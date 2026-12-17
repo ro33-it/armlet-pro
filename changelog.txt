@@ -1,3 +1,17 @@
+[v1.0.8]
+ru:
+- Аудит и фикс всех 4 функций тайминга:
+  - Пайплайн 1-тик (33мс): реальные `35мс` по `os.clock()` без задержек `GameTime` и без лишних `+40мс` после `0.60s` КД
+  - Синхронизация с DoT: удары с руки больше не сбивают интервал DoT, а DoT-пауза не задерживает сброс при активных атаках/снарядах
+  - Умный тайминг снарядов и вышек: мгновенная очистка долетевших снарядов (без 120мс фантомов), реальный урон `data.ability` и снятие мёртвой зоны `LETHAL_PROJ`
+  - Учёт мили-замахов и кастов: убрано создание фейковых бесконечных замахов в `scan_threats` (блокировавших сброс пока враг просто стоял рядом!); синхронизация строго по реальным анимациям `OnUnitAnimation` и окну `POST_HIT`
+en:
+- Full audit & fix of all 4 timing switches:
+  - 1-Tick Pipeline (33ms): clean 35ms `os.clock()` execution without `GameTime` stall or +40ms post-CD bloat
+  - DoT Tick-Sync: right-clicks no longer corrupt learned DoT intervals and DoT waits never delay toggles during active attacks/projectiles
+  - Smart Projectile & Tower Timing: clears landed shots fast (no 120ms ghost blocks), parses real `data.ability` damage & fixes `LETHAL_PROJ` dead zone
+  - Melee Swing & Cast Awareness: removed fake infinite swing fabrication in `scan_threats` that blocked toggles; strictly uses real `OnUnitAnimation` swings + clean `POST_HIT` window
+
 [v1.0.7]
 ru:
 - Внедрена полная формула расчёта урона и выживания: учёт Spell Amp врагов, дальности атаки + хитбоксов + времени подхода (`t_reach`), числа ударов по `APS * t_active`, критов и орбов (OD/Silencer/MKB/Maelstrom/Bloodthorn/Fury Swipes)

@@ -1,4 +1,4 @@
--- Armlet Pro v1.0.7 for Umbrella API v2.0
+-- Armlet Pro v1.0.8 for Umbrella API v2.0
 -- Menu path: Miscellaneous -> In Game -> Armlet Pro
 -- Frame-0 Pipelined Armlet Abuse, True Auto vs Manual HP Threshold (1v1-5v1),
 -- Heal & Shield Abuse Bridging, Pre-Illusion Armlet Enable, Blade Mail Cancel, Big Center Conflict Warning & Fixed HUD
@@ -339,7 +339,7 @@ local loc = qLocalization.new({
 		arp_upd_m_ask = "Ask me",
 		arp_upd_m_auto = "Auto",
 		arp_upd_m_off = "Off",
-		arp_upd_status_lbl = "v1.0.7",
+		arp_upd_status_lbl = "v1.0.8",
 		arp_upd_check = "Check / Update",
 		arp_upd_check_tip = "Check GitHub for a newer version and open the update card if available.",
 		arp_upd_changelog = "What's New",
@@ -459,7 +459,7 @@ local loc = qLocalization.new({
 		arp_upd_m_ask = "Спрашивать",
 		arp_upd_m_auto = "Авто",
 		arp_upd_m_off = "Выкл",
-		arp_upd_status_lbl = "v1.0.7",
+		arp_upd_status_lbl = "v1.0.8",
 		arp_upd_check = "Проверить / Обновить",
 		arp_upd_check_tip = "Проверить новую версию на GitHub и открыть карточку обновления.",
 		arp_upd_changelog = "Что нового",
@@ -518,7 +518,7 @@ local L = loc.Get
 local K = {
 	ORDER_ID = "armlet_pro_toggle",
 	DB_KEY = "armlet_pro",
-	VERSION = "v1.0.7",
+	VERSION = "v1.0.8",
 	UPD_HEAD_API = "https://api.github.com/repos/ro33-it/armlet-pro/git/ref/heads/main",
 	UPD_MIRRORS = {
 		{ name = "GitHub Raw", base = "https://raw.githubusercontent.com/ro33-it/armlet-pro/", bust = true },
@@ -532,17 +532,32 @@ local K = {
 	UPD_CHECK_SEC = 300,
 	CHANGELOG = {
 		ru = {
-			"Внедрена полная формула расчёта урона v1.0.7: учитывает реальный Spell Amp врагов (доп. урон заклинаний), дальность атаки + радиусы столкновений + время подхода (`t_reach`), скорость атаки (`APS * t_active`), криты, проки и орбы (OD/Silencer/Enchantress/Ursa/MKB/Maelstrom/Bloodthorn)",
-			"Учёт собственной защиты героя: блок урона (Vanguard/Crimson) и активные барьеры щитов (`S_shield`) + фильтр оглушённых/обезоруженных врагов и спеллов без маны",
-			"Точный расчёт порогов `Thr_toggle = clamp(max(160, D_single * 1.15 + M_pad, 140 + 0.65 * D_imm), 160..515)` и `Thr_survive` (до 1600 HP) для идеального выживания под фокусом",
+			"Аудит и полная починка всех 4 функций тайминга с фото:",
+			"1) Пайплайн 1-тик (33мс): реальные `34–35мс` по `os.clock()` без задержки `GameTime` и убраны лишние `+40мс` после `0.60s` КД Армлета",
+			"2) Синхронизация с DoT: удары с руки больше не сбивают измеренный интервал DoT, а DoT-пауза не задерживает сброс, когда по тебе бьют или летят снаряды",
+			"3) Умный тайминг снарядов: мгновенная очистка после прилёта (убраны 120мс фантомы), реальный урон `data.ability` в `OnProjectile`, фильтр пустых линейных партиклов и убрана мёртвая зона `LETHAL_PROJ`",
+			"4) Учёт мили-замахов и кастов: убрано создание фейковых бесконечных замахов в `scan_threats` (блокировавших сброс пока враг просто стоял рядом!); тайминг работает строго по реальной анимации `OnUnitAnimation` и расширенному окну `POST_HIT`",
 		},
 		en = {
-			"Implemented full v1.0.7 threat & survival formula: enemy Spell Amp (`GetBaseSpellAmp`/modifiers), attack range + hull radii + approach time (`t_reach`), exact `APS * t_active` hit count, crits & orb/proc bonuses (OD/Silencer/Enchantress/Ursa/MKB/Maelstrom/Bloodthorn)",
-			"Accounts for Vanguard/Crimson damage block, active shield barriers (`S_shield`), stunned/hexed/disarmed enemy states, and spell mana checks",
-			"Exact dual-threshold math (`Thr_toggle` 160..515 + `Thr_survive` up to 1600 HP) synced with survivable melee swing waits & instant backswing reset",
+			"Audited and fixed all 4 core timing toggles:",
+			"1) 1-Tick Pipeline (33ms): true 35ms `os.clock()` pipeline without `GameTime` stall + removed wasted +40ms post-CD lock",
+			"2) DoT Tick-Sync: auto-attacks no longer corrupt learned DoT intervals, and DoT waiting never delays toggles during active hits/projectiles",
+			"3) Smart Projectile Timing: expired landed shots immediately (no 120ms ghost blocks), real `data.ability` damage parsing, filtered non-damaging linear particles & removed `LETHAL_PROJ` dead zone",
+			"4) Melee Swing & Cast Awareness: removed fake infinite swing fabrication in `scan_threats` that permanently blocked toggles; strictly uses real `OnUnitAnimation` swings + clean `POST_HIT` reset",
 		},
 	},
 	CHANGELOG_HISTORY = {
+		{
+			ver = "v1.0.8",
+			ru = {
+				"Полный аудит и фикс всех 4 функций тайминга (Пайплайн 33мс, Синхронизация DoT, Снаряды и вышки, Мили-замахи и касты)",
+				"Убраны фейковые замахи в scan_threats, фантомные снаряды 120мс, лишние +40мс задержки после КД и сбой интервала DoT от автоатак",
+			},
+			en = {
+				"Full audit & fix of all 4 timing switches (33ms pipeline, DoT sync, projectile/tower timing, melee swings & casts)",
+				"Eliminated fake scan_threats swings, 120ms ghost projectiles, +40ms extra CD lock & DoT interval corruption from right-clicks",
+			},
+		},
 		{
 			ver = "v1.0.7",
 			ru = {
@@ -644,7 +659,7 @@ local K = {
 	ITEM_NAME = "item_armlet",
 	MOD_ARMLET = "modifier_item_armlet_unholy_strength",
 	ICON_ARMLET = "panorama/images/items/armlet_png.vtex_c",
-	TICK_SEC = 0.044, -- ~1.3 server ticks so OFF and ON never coalesce into one server frame over UDP jitter
+	TICK_SEC = 0.034, -- Exact 1 Dota 2 server tick (33.33ms + 1ms) for fast 1-tick pipeline
 	RAMP_TIME = 0.60,
 	ABUSE_RECOVER = 0.60,
 	DMG_KEYS = {
@@ -1632,12 +1647,14 @@ function H.update_dots_and_hp(me, now)
 	local hp = Entity.GetHealth(me) or 0
 	if state.last_hp ~= nil then
 		local delta = state.last_hp - hp
-		-- Detect real non-drain damage ticks (Armlet drains ~45 HP/s = ~1.5 HP per 33ms tick; real DoT/hits drop >= 6 HP)
-		if delta >= 6 then
-			local gap = now - state.last_dot_tick_at
-			if state.dot_active and gap >= 0.14 and gap <= 3.2 then
-				-- Smoothly learn live DoT tick interval!
-				state.dot_measured_iv = state.dot_measured_iv * 0.55 + gap * 0.45
+		-- Detect real non-drain damage ticks vs burst hits!
+		if delta >= 4 then
+			if state.dot_active and delta <= 125 then
+				local gap = now - state.last_dot_tick_at
+				if gap >= 0.14 and gap <= 3.2 then
+					state.dot_measured_iv = state.dot_measured_iv * 0.55 + gap * 0.45
+				end
+				state.last_dot_tick_at = now
 			end
 			if delta >= 16 then
 				state.last_hit_at = now
@@ -1648,9 +1665,10 @@ function H.update_dots_and_hp(me, now)
 					end
 				end
 			end
-			state.last_dot_tick_at = now
-			state.last_damage_at = now
-			state.last_combat_at = now
+			if delta >= 6 then
+				state.last_damage_at = now
+				state.last_combat_at = now
+			end
 		end
 	end
 	state.last_hp = hp
@@ -1902,18 +1920,17 @@ function H.scan_threats(me, now, force_scan)
 								state.last_combat_at = now
 								if not NPC.IsRanged(u) and ui.melee_sync:Get() then
 									melee_incoming_dmg = melee_incoming_dmg + burst_atk
+									-- Strictly read REAL active swings recorded by OnUnitAnimation (never fabricate fake infinite swings!)
 									local sw = state.enemy_swings[idx]
-									local sw_eta
-									if sw and now <= sw.expire_at then
-										sw_eta = math.max(0.01, sw.hit_at - now)
-									else
-										local atk_iv = 1.0 / math.max(0.25, aps)
-										local est_pt = H.clamp(atk_iv * 0.35, 0.14, 0.45)
-										state.enemy_swings[idx] = { unit = u, hit_at = now + est_pt, expire_at = now + est_pt + 0.18 }
-										sw_eta = est_pt
-									end
-									if sw_eta < melee_min_eta then
-										melee_min_eta = sw_eta
+									if sw then
+										if now <= (sw.hit_at + 0.04) then
+											local sw_eta = math.max(0.01, sw.hit_at - now)
+											if sw_eta < melee_min_eta then
+												melee_min_eta = sw_eta
+											end
+										else
+											state.enemy_swings[idx] = nil
+										end
 									end
 								end
 							end
@@ -2189,9 +2206,9 @@ function H.update_projectiles_and_casts(me, now)
 	local total_soon_dmg = 0
 	local any_proj = false
 
-	-- Advance targeted projectiles
+	-- Advance targeted projectiles (expire quickly after landing so no ghost blocks!)
 	for key, pr in pairs(state.projs) do
-		if now > (pr.created_at + 6.0) or (now - pr.impact_at) > 0.12 then
+		if now > (pr.created_at + 5.0) or (now - pr.impact_at) > 0.025 then
 			state.projs[key] = nil
 		else
 			any_proj = true
@@ -2308,7 +2325,7 @@ end
 function H.start_abuse_toggle(me, armlet, is_on, now, reason)
 	if state.toggle_fsm ~= nil then return false end
 	local clk = os.clock()
-	if (clk - state.last_order_clk) < (H.ping() + 0.08) then return false end
+	if (clk - state.last_order_clk) < (H.ping() + 0.05) then return false end
 	if not H.can_toggle_now(me, armlet) then return false end
 
 	if not is_on then
@@ -2318,9 +2335,9 @@ function H.start_abuse_toggle(me, armlet, is_on, now, reason)
 			state.toggle_fsm = "watchdog_on"
 			state.toggle_on_at = now
 			state.toggle_on_clk = clk
-			state.ramp_until = now + K.RAMP_TIME + 0.04
-			state.watchdog_until = now + p + 0.22
-			state.watchdog_until_clk = clk + p + 0.22
+			state.ramp_until = now + K.RAMP_TIME
+			state.watchdog_until = now + p + 0.20
+			state.watchdog_until_clk = clk + p + 0.20
 			state.last_order_at = now
 			state.last_order_clk = clk
 			state.last_toggle_flash_at = now
@@ -2337,19 +2354,19 @@ function H.start_abuse_toggle(me, armlet, is_on, now, reason)
 		return false
 	end
 
-	-- NEVER turn OFF while 0.60s toggle cooldown / HP ramp is still active
+	-- NEVER turn OFF while 0.60s toggle cooldown is still active
 	local cd = Ability.GetCooldown(armlet) or 0
-	if cd > 0.01 or now < state.ramp_until then
+	if cd > 0.005 or now < state.ramp_until then
 		return false
 	end
 
-	-- Send OFF now, schedule exact next-server-tick pipelined ON!
+	-- Send OFF now, schedule exact 1-tick (35ms os.clock) pipelined ON!
 	if H.send_armlet_toggle(me, armlet) then
 		state.toggle_fsm = "need_re_on"
 		state.toggle_off_at = now
 		state.toggle_off_clk = clk
 		local tick_dt = (GlobalVars and GlobalVars.GetIntervalPerTick and GlobalVars.GetIntervalPerTick()) or 0.0333
-		local gap_s = ui.pipeline:Get() and math.max(K.TICK_SEC, tick_dt + 0.012) or (H.ping() + 0.05)
+		local gap_s = ui.pipeline:Get() and math.max(K.TICK_SEC, tick_dt + 0.002) or (H.ping() + 0.04)
 		state.re_on_due_at = now + gap_s
 		state.re_on_due_clk = clk + gap_s
 		state.last_order_at = now
@@ -2365,8 +2382,8 @@ end
 function H.tick_toggle_fsm(me, armlet, is_on, now)
 	local clk = os.clock()
 	if state.toggle_fsm == "need_re_on" then
-		-- Wait until server ALREADY confirmed OFF, OR pipelined next server tick elapsed!
-		local ready_pipe = ui.pipeline:Get() and clk >= state.re_on_due_clk and now > state.toggle_off_at
+		-- Wait until server ALREADY confirmed OFF, OR 1-tick pipeline timer elapsed on os.clock()!
+		local ready_pipe = ui.pipeline:Get() and clk >= state.re_on_due_clk
 		if (not is_on) or ready_pipe then
 			if H.can_toggle_now(me, armlet) then
 				if H.send_armlet_toggle(me, armlet) then
@@ -2374,9 +2391,9 @@ function H.tick_toggle_fsm(me, armlet, is_on, now)
 					state.toggle_fsm = "watchdog_on"
 					state.toggle_on_at = now
 					state.toggle_on_clk = clk
-					state.ramp_until = now + K.RAMP_TIME + 0.04
-					state.watchdog_until = now + p + 0.22
-					state.watchdog_until_clk = clk + p + 0.22
+					state.ramp_until = now + K.RAMP_TIME
+					state.watchdog_until = now + p + 0.20
+					state.watchdog_until_clk = clk + p + 0.20
 					state.last_order_at = now
 					state.last_order_clk = clk
 					H.dbg("Armlet RE-ON sent")
@@ -2384,29 +2401,29 @@ function H.tick_toggle_fsm(me, armlet, is_on, now)
 			end
 			return true
 		end
-		if (clk - state.toggle_off_clk) > 0.35 then
+		if (clk - state.toggle_off_clk) > 0.32 then
 			local p = H.ping()
 			state.toggle_fsm = "watchdog_on"
 			state.toggle_on_clk = clk
-			state.watchdog_until = now + p + 0.22
-			state.watchdog_until_clk = clk + p + 0.22
+			state.watchdog_until = now + p + 0.20
+			state.watchdog_until_clk = clk + p + 0.20
 		end
 		return true
 	elseif state.toggle_fsm == "watchdog_on" then
-		local min_wait = math.max(0.06, H.ping() + 0.06)
+		local min_wait = math.max(0.045, H.ping() + 0.025)
 		if is_on and (clk - state.toggle_on_clk) >= min_wait then
 			state.toggle_fsm = nil
 			return false
 		end
 		if clk >= state.watchdog_until_clk then
-			if (not is_on) and H.can_toggle_now(me, armlet) and (Ability.GetCooldown(armlet) or 0) <= 0.01 then
+			if (not is_on) and H.can_toggle_now(me, armlet) and (Ability.GetCooldown(armlet) or 0) <= 0.005 then
 				local p = H.ping()
 				H.send_armlet_toggle(me, armlet)
 				state.toggle_on_at = now
 				state.toggle_on_clk = clk
-				state.ramp_until = now + K.RAMP_TIME + 0.04
-				state.watchdog_until = now + p + 0.24
-				state.watchdog_until_clk = clk + p + 0.24
+				state.ramp_until = now + K.RAMP_TIME
+				state.watchdog_until = now + p + 0.22
+				state.watchdog_until_clk = clk + p + 0.22
 				state.last_order_at = now
 				state.last_order_clk = clk
 				H.dbg("Armlet Watchdog: recovered stuck-OFF -> ON!")
@@ -2422,35 +2439,34 @@ function H.tick_toggle_fsm(me, armlet, is_on, now)
 end
 
 -- Check if this exact moment is safe to execute OFF->ON without dying mid-swing or in the toggle gap
-function H.is_safe_toggle_window(me, hp, is_on, now, proj_eta, proj_dmg, melee_eta, melee_dmg)
+function H.is_safe_toggle_window(me, hp, is_on, now, any_proj, proj_eta, proj_dmg, melee_eta, melee_dmg)
 	if not is_on then return true end
 
 	local ping = H.ping()
-	local gap = ui.pipeline:Get() and (K.TICK_SEC + 0.025) or (ping * 1.6 + 0.04)
-	local just_hit = (now - state.last_hit_at) <= 0.075
+	local gap = ui.pipeline:Get() and (K.TICK_SEC + 0.020) or (ping * 1.6 + 0.04)
+	local just_hit = (now - state.last_hit_at) <= 0.20
 
 	-- 1. Projectile timing check: only delay for a REAL flying survivable shot right about to land
-	if ui.proj_sync:Get() and proj_eta > 0.00 and proj_eta < (gap + 0.045) and proj_dmg > 18 then
-		if (hp - proj_dmg) > 45 then
+	if ui.proj_sync:Get() and any_proj and proj_eta > 0.00 and proj_eta < (gap + 0.045) and proj_dmg > 18 then
+		if (hp - proj_dmg) > 65 then
 			return false
 		end
 	end
 
-	-- 2. Melee swing timing check: if a SURVIVABLE melee hit is landing soon (and didn't just hit us),
-	--    wait for it to land on full Armlet HP, then reset IMMEDIATELY after in their backswing!
-	if (not just_hit) and ui.melee_sync:Get() and melee_dmg and melee_dmg > 25 and melee_eta and melee_eta > 0.00 and melee_eta <= 0.42 then
-		if (hp - melee_dmg) > math.max(55, state.axe_dunk_floor) then
+	-- 2. Melee swing timing check: ONLY wait on a REAL OnUnitAnimation swing if strictly safe after hit!
+	if (not just_hit) and ui.melee_sync:Get() and melee_dmg and melee_dmg > 25 and melee_eta and melee_eta >= 0.02 and melee_eta <= 0.28 then
+		if (hp - melee_dmg) >= math.max(95, state.axe_dunk_floor + 35) then
 			return false
 		end
 	end
 
-	-- 3. DoT tick-sync check: only delay briefly if a slower DoT tick is imminent and HP > 135
-	if ui.dot_sync:Get() and state.dot_active and hp > 135 then
+	-- 3. DoT tick-sync check: only wait when NO melee/projectile threat is active and HP is safe
+	if ui.dot_sync:Get() and state.dot_active and state.dot_count <= 2 and (not any_proj) and (melee_dmg or 0) <= 0 and hp > 165 then
 		local iv = math.min(state.dot_fastest_iv, state.dot_measured_iv)
 		if iv >= 0.45 then
 			local since_tick = now - state.last_dot_tick_at
 			local until_next = iv - since_tick
-			if since_tick > 0.12 and until_next > 0.00 and until_next <= (gap + 0.04) then
+			if since_tick > 0.12 and until_next > 0.00 and until_next <= (gap + 0.035) then
 				return false
 			end
 		end
@@ -2511,33 +2527,33 @@ function H.run_armlet_logic(me, armlet, now)
 		if (not is_on) and proj_eta <= (lead + 0.28) and post_hp <= p_thr then
 			if H.start_abuse_toggle(me, armlet, false, now, "PROJ_ON") then return end
 		end
-		-- Armlet is ON -> OFF->ON only when hp < 540 (otherwise OFF->ON yields 0 HP!)
-		if is_on and hp < 540 and cd <= 0.01 and now >= state.ramp_until and post_hp <= fatal_floor then
-			if proj_eta >= (K.TICK_SEC + 0.03) and proj_eta <= (lead + 0.35) then
+		-- Armlet is ON -> OFF->ON when hp < 540 and projectile won't kill inside 1-tick OFF window
+		if is_on and hp < 540 and cd <= 0.005 and now >= state.ramp_until and post_hp <= fatal_floor then
+			if proj_eta >= K.TICK_SEC and proj_eta <= (lead + 0.35) then
 				if H.start_abuse_toggle(me, armlet, true, now, "LETHAL_PROJ") then return end
 			end
 		end
 	end
-	if is_on and hp < 540 and melee_dmg > 0 and cd <= 0.01 and now >= state.ramp_until then
+	if is_on and hp < 540 and melee_dmg > 0 and cd <= 0.005 and now >= state.ramp_until then
 		if (hp - melee_dmg) <= fatal_floor then
 			if H.start_abuse_toggle(me, armlet, true, now, "LETHAL_MELEE") then return end
 		end
 	end
 
 	-- 4. Always-On Automatic HP Threshold + Instant Post-Hit Reset Abuse!
-	local just_hit = (now - state.last_hit_at) <= 0.075
+	local just_hit = (now - state.last_hit_at) <= 0.20
 	local toggle_thr = math.min(thr, 520)
 	local post_hit_thr = math.min(math.max(toggle_thr, state.max_close_hit + 55), 515)
 	if not is_on then
 		if in_danger and hp <= p_thr and H.start_abuse_toggle(me, armlet, false, now, "LOW_HP_ON") then
 			return
 		end
-	elseif in_danger and cd <= 0.01 and now >= state.ramp_until then
+	elseif in_danger and cd <= 0.005 and now >= state.ramp_until then
 		if just_hit and hp <= post_hit_thr then
 			if H.start_abuse_toggle(me, armlet, true, now, "POST_HIT") then
 				return
 			end
-		elseif hp <= toggle_thr and H.is_safe_toggle_window(me, hp, true, now, proj_eta, proj_dmg, melee_eta, melee_dmg) then
+		elseif hp <= toggle_thr and H.is_safe_toggle_window(me, hp, true, now, any_proj, proj_eta, proj_dmg, melee_eta, melee_dmg) then
 			if H.start_abuse_toggle(me, armlet, true, now, "THR_" .. tostring(toggle_thr)) then
 				return
 			end
@@ -4592,21 +4608,42 @@ function script.OnProjectile(data)
 	local dmg = 90
 	if data.isAttack then
 		local raw = (src and Entity.IsNPC(src) and NPC.GetTrueMaximumDamage and NPC.GetTrueMaximumDamage(src)) or 80
-		if src and Entity.IsNPC(src) and NPC.IsIllusion(src) then raw = raw * 0.38 end
+		if src and Entity.IsNPC(src) and NPC.IsIllusion(src) then raw = raw * 0.42 end
 		dmg = H.mitigate(me, raw, "phys")
 	else
-		local nm = (data.name or data.fullName or ""):lower()
-		local matched = nil
-		for k, info in pairs(K.PROJ_SPELL_DMG) do
-			if nm:find(k, 1, true) then
-				matched = info
-				break
+		local ab = data.ability
+		local resolved = false
+		if ab then
+			local an = Ability.GetName(ab)
+			local s_amp = (src and Entity.IsNPC(src)) and H.spell_amp(src) or 0
+			local raw_ab = (an and K.ABILITY_DMG[an] and Ability.GetLevelSpecialValueFor(ab, K.ABILITY_DMG[an]))
+				or (Ability.GetDamage and Ability.GetDamage(ab))
+				or 0
+			if raw_ab and raw_ab > 0 then
+				local kind = "magic"
+				local dt = Ability.GetDamageType and Ability.GetDamageType(ab)
+				if Enum and Enum.DamageTypes then
+					if dt == Enum.DamageTypes.DAMAGE_TYPE_PURE then kind = "pure"
+					elseif dt == Enum.DamageTypes.DAMAGE_TYPE_PHYSICAL then kind = "phys" end
+				end
+				dmg = H.mitigate(me, raw_ab * (1.0 + s_amp), kind)
+				resolved = true
 			end
 		end
-		if matched then
-			dmg = H.mitigate(me, matched.dmg, matched.kind)
-		else
-			dmg = H.mitigate(me, 260, "magic")
+		if not resolved then
+			local nm = (data.name or data.fullName or ""):lower()
+			local matched = nil
+			for k, info in pairs(K.PROJ_SPELL_DMG) do
+				if nm:find(k, 1, true) then
+					matched = info
+					break
+				end
+			end
+			if matched then
+				dmg = H.mitigate(me, matched.dmg, matched.kind)
+			else
+				dmg = H.mitigate(me, 260, "magic")
+			end
 		end
 	end
 
@@ -4635,8 +4672,9 @@ function script.OnLinearProjectileCreate(data)
 	if not me or not Entity.IsAlive(me) then return end
 	if data.source and Entity.IsSameTeam(me, data.source) then return end
 	if not data.origin or not data.velocity then return end
+	if not data.ability then return end
 	local vlen = data.velocity:Length2D()
-	if vlen < 150 then return end
+	if vlen < 250 then return end
 	local dist = (data.distance and data.distance > 0) and data.distance or 1400
 	local key = data.handle or ("lp_" .. tostring(H.now()) .. "_" .. tostring(vlen))
 	state.linear_projs[key] = {
@@ -4644,7 +4682,7 @@ function script.OnLinearProjectileCreate(data)
 		dir = Vector(data.velocity.x / vlen, data.velocity.y / vlen, 0),
 		speed = vlen,
 		dist = dist,
-		radius = math.max(90, math.min(200, (data.fowRadius or 120) * 0.45)),
+		radius = math.max(90, math.min(180, (data.fowRadius or 120) * 0.45)),
 		created_at = H.now(),
 		max_life = dist / vlen,
 	}
