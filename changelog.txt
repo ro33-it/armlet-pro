@@ -1,3 +1,15 @@
+[v1.2.7]
+ru:
+- Максимально надёжный стандартный цикл абуза:
+  - `K.TICK_SEC = 0.042s` (строго > `33.3мс` тика, без коллизии в одном тике!) + защита `< 0.036s` в `OnModifierDestroy`
+  - Ускоренный watchdog (`rtt + 0.045s`) для мгновенного возврата, если `RE-ON` не прошёл
+  - Сбалансированный порог: `THR` (`200–410 HP`, `430` против Axe) не сбрасывает перед 2-м ударом, а `POST_HIT` (`до 465 HP`) сбрасывает сразу после удара
+en:
+- Rock-solid standard-grade toggle core:
+  - `K.TICK_SEC = 0.042s` (strictly > `33.3ms` server tick, zero same-tick collision!) + `0.036s` guard in `OnModifierDestroy`
+  - Faster watchdog recovery (`rtt + 0.045s`) if `RE-ON` ever fails to land
+  - Balanced reset thresholds: `THR` (`200–410 HP`, `430` vs Axe) avoids resetting right before Hit #2, while `POST_HIT` (up to `465 HP`) resets immediately after damage lands
+
 [v1.2.6]
 ru:
 - Фикс смерти на 2-м ударе:
