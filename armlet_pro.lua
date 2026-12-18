@@ -518,7 +518,7 @@ local L = loc.Get
 local K = {
 	ORDER_ID = "armlet_pro_toggle",
 	DB_KEY = "armlet_pro",
-	VERSION = "v1.3.4",
+	VERSION = "v1.3.5",
 	UPD_HEAD_API = "https://api.github.com/repos/ro33-it/armlet-pro/git/ref/heads/main",
 	UPD_MIRRORS = {
 		{ name = "GitHub Raw", base = "https://raw.githubusercontent.com/ro33-it/armlet-pro/", bust = true },
@@ -532,19 +532,28 @@ local K = {
 	UPD_CHECK_SEC = 300,
 	CHANGELOG = {
 		ru = {
-			"Критический фикс по второму `debug.log` (`v1.3.4`):",
-			"1) Устранено ложное срабатывание `LOW_HP_ON` на `HP=1..16` через `51–67 мс` после `RE-ON` (пример в логе `#13` и `#23`): замок `watchdog_on` / `auto_on_wait` больше НЕ снимается раньше времени по клиентскому `GetToggleState` за `55 мс` — только по реальному модификатору `MOD_ARMLET_SET` (`has_mod` / `OnModifierCreate`) или `cd > 0.04`",
-			"2) Дополнительно запрещён любой `ON`-триггер (`LOW_HP_ON` / `PROJ_ON` / `Auto-ON`) в первые `max(0.28s, rtt + 0.18s)` после отправки `RE-ON`, чтобы он гарантированно не перещёлкивал свой же `RE-ON` обратно в `OFF`",
-			"3) Устранены качели `Auto-OFF <-> LOW_HP_ON` (`1087.033 -> 1087.115`): падение `-550 HP` от `Auto-OFF` больше не записывается в `last_damage_at`, а `Auto-OFF` не выключает Армлет если без него остаётся меньше `150 HP`",
+			"Критический фикс по разбору `#4` (`1575.166 -> 1575.473 -> 1575.794`) из последнего `debug.log` (`v1.3.5`):",
+			"1) Устранена причина промаха `RE-ON` в одном тике на границе `33.3 мс`: минимальный зазор `OFF -> RE-ON` увеличен с `42 мс` до `56–68 мс` (надёжные 2 серверных тика, даже при джиттере и чужой очереди `[Reset FrontOrder]`), чтобы `OFF` и `RE-ON` никогда не схлопывались",
+			"2) Исправлен досрочный сброс `watchdog_on` / `auto_on_wait` по одному только `cd > 0.04`: замок теперь снимается ТОЛЬКО при `has_mod` или `(is_on and cd > 0.04)` — если предмет оказался `OFF` с КД, замок больше не сбрасывается",
+			"3) В `start_abuse_toggle` (`LOW_HP_ON` / `PROJ_ON`) добавлена проверка `cd <= 0.005`, чтобы не стрелять впустую по активному КД Армлета и не блокировать `auto_on_wait`",
 		},
 		en = {
-			"Critical fix from second live `debug.log` (`v1.3.4`):",
-			"1) Fixed `LOW_HP_ON` firing at `HP=1..16` just `51–67ms` after `RE-ON` (cases `#13` & `#23` in log): `watchdog_on` / `auto_on_wait` no longer unlock early from client `GetToggleState` at `55ms` — strictly unlocked by real server modifier `has_mod` / `OnModifierCreate` or `cd > 0.04`",
-			"2) Added strict `max(0.28s, rtt + 0.18s)` post-`RE-ON` guard blocking `LOW_HP_ON` / `PROJ_ON` / `Auto-ON` from double-toggling `RE-ON` back to `OFF`",
-			"3) Fixed `Auto-OFF <-> LOW_HP_ON` ping-pong (`1087.033 -> 1087.115`): `Auto-OFF` `-550 HP` drop no longer flags `last_damage_at`, and `Auto-OFF` skips when post-off HP would fall `<= 150`",
+			"Critical fix from `#4` trace (`1575.166 -> 1575.473 -> 1575.794`) in latest `debug.log` (`v1.3.5`):",
+			"1) Eliminated server-tick collision at `33.3ms` boundary: widened `OFF -> RE-ON` gap from `42ms` to `56–68ms` (safe 2-tick separation across jitter & external `[Reset FrontOrder]` queues)",
+			"2) Fixed `watchdog_on` / `auto_on_wait` unlocking on `cd > 0.04` while still `OFF`: now unlocks strictly on `has_mod` or `(is_on and cd > 0.04)`",
+			"3) Added `cd <= 0.005` guard to `LOW_HP_ON` / `PROJ_ON` inside `start_abuse_toggle` so ON triggers never fire into an active cooldown or stall `auto_on_wait`",
 		},
 	},
 	CHANGELOG_HISTORY = {
+		{
+			ver = "v1.3.4",
+			ru = {
+				"Убран анлок `watchdog_on` за 55мс через `GetToggleState`, добавлен `on_echo_lock` и устранены качели `Auto-OFF`",
+			},
+			en = {
+				"Removed 55ms `GetToggleState` unlock in `watchdog_on`, added `on_echo_lock` & fixed `Auto-OFF` ping-pong",
+			},
+		},
 		{
 			ver = "v1.3.3",
 			ru = {
@@ -804,7 +813,7 @@ local K = {
 		modifier_item_mordiggians_oath = true,
 	},
 	ICON_ARMLET = "panorama/images/items/armlet_png.vtex_c",
-	TICK_SEC = 0.042, -- strictly > 33.3ms server tick so OFF & RE-ON never collide in same tick, yet always <= 50ms
+	TICK_SEC = 0.068, -- reliable ~2-tick server separation so OFF & RE-ON never collide under jitter or Reset FrontOrder queues
 	RAMP_TIME = 0.25, -- short echo guard until server starts 0.60s cooldown; Ability.GetCooldown is real gate
 	ABUSE_RECOVER = 0.60,
 	DMG_KEYS = {
@@ -2981,6 +2990,11 @@ function H.start_abuse_toggle(me, armlet, is_on, now, reason)
 	end
 
 	if not is_on then
+		local cd = Ability.GetCooldown(armlet) or 0
+		if cd > 0.005 then
+			H.dbg_gate("cd_on", string.format("skip ON [%s] cd=%.3f HP=%d", tostring(reason), cd, Entity.GetHealth(me) or 0))
+			return false
+		end
 		-- Armlet is OFF -> single instant toggle ON (+550/+660 HP over 0.60s!), wait ack WITHOUT blind Watchdog re-toggle!
 		if H.send_armlet_toggle(me, armlet) then
 			state.toggle_attempt = state.toggle_attempt + 1
@@ -3029,7 +3043,7 @@ function H.start_abuse_toggle(me, armlet, is_on, now, reason)
 		state.toggle_off_at = now
 		state.toggle_off_clk = clk
 		local tick_dt = (GlobalVars and GlobalVars.GetIntervalPerTick and GlobalVars.GetIntervalPerTick()) or 0.0333
-		local pipe_gap = math.max(K.TICK_SEC, tick_dt + 0.006)
+		local pipe_gap = (rtt <= 0.025) and math.max(0.056, tick_dt + 0.022) or math.max(K.TICK_SEC, tick_dt * 2 + 0.002)
 		local gap_s = ui.pipeline:Get() and pipe_gap or (rtt + fdt)
 		state.re_on_due_at = now + gap_s
 		state.re_on_due_clk = clk + gap_s
@@ -3047,14 +3061,16 @@ function H.complete_re_on(me, armlet, is_on, now, src_tag)
 	if state.toggle_fsm ~= "need_re_on" then return false end
 	if state.re_on_sent_attempt == state.toggle_attempt then return false end
 	local clk = os.clock()
+	local rtt = H.rtt()
 	local tick_dt = (GlobalVars and GlobalVars.GetIntervalPerTick and GlobalVars.GetIntervalPerTick()) or 0.0333
-	local min_pipe_gap = math.max(0.038, tick_dt + 0.005)
+	local min_pipe_gap = (rtt <= 0.025) and math.max(0.052, tick_dt + 0.018) or math.max(0.062, tick_dt + 0.028)
 	local elapsed_off = clk - (state.toggle_off_clk or 0)
 	if elapsed_off < min_pipe_gap then
 		return false
 	end
 	local ready_pipe = ui.pipeline:Get() and clk >= state.re_on_due_clk
-	if (src_tag == "MOD_DESTROY") or (not is_on) or ready_pipe then
+	local ready_nonpipe = (not ui.pipeline:Get()) and (not is_on) and elapsed_off >= (rtt + H.frame_dt())
+	if (src_tag == "MOD_DESTROY") or ready_pipe or ready_nonpipe then
 		if H.can_toggle_now(me, armlet) then
 			if H.send_armlet_toggle(me, armlet) then
 				local fdt = H.frame_dt()
@@ -3104,8 +3120,8 @@ function H.tick_toggle_fsm(me, armlet, is_on, now)
 	elseif state.toggle_fsm == "auto_on_wait" then
 		local cd = Ability.GetCooldown(armlet) or 0
 		local has_mod = H.has_armlet_mod(me)
-		-- Unlock strictly on REAL server modifier or real cooldown start (never client GetToggleState predict at 55ms!)
-		if has_mod or cd > 0.04 then
+		-- Unlock strictly when server confirms Armlet is ON (`has_mod` or `is_on and cd > 0.04`)!
+		if has_mod or (is_on and cd > 0.04) then
 			state.toggle_fsm = nil
 			return false
 		end
@@ -3118,8 +3134,8 @@ function H.tick_toggle_fsm(me, armlet, is_on, now)
 		local cd = Ability.GetCooldown(armlet) or 0
 		local has_mod = H.has_armlet_mod(me)
 		local tog_state = (Ability and type(Ability.GetToggleState) == "function") and (Ability.GetToggleState(armlet) == true) or false
-		-- Unlock strictly on REAL server modifier (`has_mod`) or real cooldown (`cd > 0.04`), NEVER client predict at 55ms!
-		if has_mod or cd > 0.04 then
+		-- Unlock strictly when server confirms ON (`has_mod` or `is_on and cd > 0.04`), NEVER on cd>0.04 while still OFF!
+		if has_mod or (is_on and cd > 0.04) then
 			state.toggle_fsm = nil
 			return false
 		end
@@ -3138,6 +3154,11 @@ function H.tick_toggle_fsm(me, armlet, is_on, now)
 				state.last_order_at = now
 				state.last_order_clk = clk
 				H.dbg("Armlet Watchdog #" .. tostring(state.toggle_attempt) .. ": recovered stuck-OFF -> ON!")
+				return true
+			end
+			-- If still OFF on server cooldown, stay in watchdog_on until cd finishes instead of releasing to LOW_HP_ON!
+			if (not is_on) and (not has_mod) and (not tog_state) and cd > 0.005 and (clk - (state.toggle_on_clk or 0)) < 0.72 then
+				H.dbg_gate("wd_cd", string.format("Watchdog waiting cd=%.3fs while OFF", cd))
 				return true
 			end
 			state.toggle_fsm = nil

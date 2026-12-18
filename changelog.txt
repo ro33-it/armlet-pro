@@ -1,3 +1,15 @@
+[v1.3.5]
+ru:
+- Критический фикс по трассе `#4` (`1575.166 -> 1575.473 -> 1575.794`) из `debug.log`:
+  - Устранена коллизия на границе серверного тика `33.3 мс`: зазор `OFF -> RE-ON` расширен с `42 мс` до `56–68 мс` (надёжные 2 серверных тика даже при джиттере и чужой очереди `[Reset FrontOrder]`)
+  - Исправлен досрочный сброс `watchdog_on` / `auto_on_wait` при `cd > 0.04` в состоянии `OFF`: теперь замок снимается ТОЛЬКО при `has_mod` или `(is_on and cd > 0.04)`, а если на Армлете остался КД в состоянии `OFF` — `Watchdog` ждёт его окончания и сразу включает предмет
+  - Добавлена проверка `cd <= 0.005` на входных `LOW_HP_ON` / `PROJ_ON` триггерах в `start_abuse_toggle`
+en:
+- Critical fix from `#4` trace (`1575.166 -> 1575.473 -> 1575.794`) in `debug.log`:
+  - Eliminated `33.3ms` server-tick boundary collision: widened `OFF -> RE-ON` gap from `42ms` to `56–68ms` (safe 2-tick separation across jitter and external `[Reset FrontOrder]` queues)
+  - Fixed `watchdog_on` / `auto_on_wait` unlocking early on `cd > 0.04` while still `OFF`: now unlocks strictly on `has_mod` or `(is_on and cd > 0.04)`, and holds until `cd` clears to recover immediately
+  - Added `cd <= 0.005` check to `LOW_HP_ON` / `PROJ_ON` inside `start_abuse_toggle`
+
 [v1.3.4]
 ru:
 - Критический фикс по второму `debug.log` (случаи `#13`, `#23` и качели `Auto-OFF`):
