@@ -518,7 +518,7 @@ local L = loc.Get
 local K = {
 	ORDER_ID = "armlet_pro_toggle",
 	DB_KEY = "armlet_pro",
-	VERSION = "v1.3.6",
+	VERSION = "v1.3.7",
 	UPD_HEAD_API = "https://api.github.com/repos/ro33-it/armlet-pro/git/ref/heads/main",
 	UPD_MIRRORS = {
 		{ name = "GitHub Raw", base = "https://raw.githubusercontent.com/ro33-it/armlet-pro/", bust = true },
@@ -532,19 +532,30 @@ local K = {
 	UPD_CHECK_SEC = 300,
 	CHANGELOG = {
 		ru = {
-			"Критический фикс по третьему `debug.log` (случай `#14` `2129.800` и `#12` `2108.366`, `v1.3.6`):",
-			"1) Пойман и закрыт баг в `OnUnitAnimation` (`Auto-ON: Attack animation` на строке `8285`): коллбэки `OnUnitAnimation` и `OnPrepareUnitOrders` НЕ проверяли `on_echo_lock` / `recover_until_clk` / `cd <= 0.005`, поэтому в `#14` через `241 мс` после `RE-ON` `Auto-ON: Attack animation` сам выключил Армлет обратно! Вынесен единый строгий гейт `H.can_auto_on_now` для всех 4 точек `Auto-ON` и `Pre-Enable`",
-			"2) Задержка `Watchdog` поднята до `max(0.36s, rtt + fdt * 3 + 0.22s)`, чтобы при джиттере ответа он никогда не перещёлкивал уже включившийся на сервере Армлет (случай `#12`)",
-			"3) `on_echo_lock` расширен до `max(0.36s, rtt + 0.22s)` + учёт `recover_until_clk` для `LOW_HP_ON` / `PROJ_ON`",
+			"Фикс по четвёртому `debug.log` (случаи `#7` `HP=159` и `#8` `HP=399` на Huskar, `v1.3.7`):",
+			"1) Возвращён плотный 1-тиковый (`33.3мс`) зазор `OFF -> RE-ON` (`K.TICK_SEC = 0.042`, `pipe_gap` `0.038–0.044s`): расширение до `58–65мс` в `v1.3.6` держало героя на `1 HP` два полных тика сервера вместо одного",
+			"2) Добавлен фильтр самоурона `Burning Spears` на Huskar (`4%` HP за атаку) в `H.update_dots_and_hp`: собственная трата HP больше не триггерит ложный `POST_HIT` перед ударом врага (случай `#8` `HP=399`)",
+			"3) Учтён `recover_until_clk` в `H.try_abuse_shield`, `H.try_abuse_heal` и `force_emg`, а потолок авто-порога Huskar расширен до `450` против Axe / сильных тычек",
+			"4) Добавлена точная диагностика смерти `HERO DIED!` (HP, FSM, `cd`, `dt_off`, `dt_reon`, `reason`) и `MOD_DESTROY` в `arp_debug`",
 		},
 		en = {
-			"Critical fix from third live `debug.log` (`#14` `2129.800` & `#12` `2108.366`, `v1.3.6`):",
-			"1) Fixed `Auto-ON: Attack animation` (`line 8285`) & `OnPrepareUnitOrders` bypassing `on_echo_lock` / `recover_until_clk` / `cd <= 0.005`, which flipped Armlet OFF just `241ms` after `RE-ON #14`: unified all 4 `Auto-ON` & `Pre-Enable` sites under strict `H.can_auto_on_now`",
-			"2) Raised `Watchdog` wait to `max(0.36s, rtt + fdt * 3 + 0.22s)` to prevent blind flips under server ack jitter (case `#12`)",
-			"3) Widened `on_echo_lock` to `max(0.36s, rtt + 0.22s)` + `recover_until_clk` protection on `LOW_HP_ON` / `PROJ_ON`",
+			"Fix from fourth live `debug.log` (cases `#7` `HP=159` & `#8` `HP=399` on Huskar, `v1.3.7`):",
+			"1) Restored tight 1-tick (`33.3ms`) `OFF -> RE-ON` separation (`K.TICK_SEC = 0.042`, `pipe_gap` `0.038–0.044s`) instead of 2 ticks (`58–65ms`) that exposed `1 HP` twice as long",
+			"2) Filtered Huskar's `Burning Spears` self-cost out of `state.last_hit_at` in `H.update_dots_and_hp` to prevent false `POST_HIT` right before an enemy swing (case `#8` `HP=399`)",
+			"3) Added `recover_until_clk` check to `H.try_abuse_shield`, `H.try_abuse_heal` & `force_emg`, plus `450` auto-cap for Huskar against Axe / heavy hits",
+			"4) Added exact `HERO DIED!` & `MOD_DESTROY` telemetry (`prev_hp`, `thr`, `fsm`, `cd`, `dt_off`, `dt_reon`, `reason`) in `arp_debug`",
 		},
 	},
 	CHANGELOG_HISTORY = {
+		{
+			ver = "v1.3.6",
+			ru = {
+				"Унифицирован гейт `H.can_auto_on_now` для всех 4 точек `Auto-ON`/`Pre-Enable` (случай `#14`), увеличено окно `Watchdog` и `on_echo_lock` до `0.36s+` (случай `#12`)",
+			},
+			en = {
+				"Unified all 4 `Auto-ON`/`Pre-Enable` sites under strict `H.can_auto_on_now` (case `#14`), raised `Watchdog` & `on_echo_lock` to `0.36s+` (case `#12`)",
+			},
+		},
 		{
 			ver = "v1.3.5",
 			ru = {
@@ -822,7 +833,7 @@ local K = {
 		modifier_item_mordiggians_oath = true,
 	},
 	ICON_ARMLET = "panorama/images/items/armlet_png.vtex_c",
-	TICK_SEC = 0.068, -- reliable ~2-tick server separation so OFF & RE-ON never collide under jitter or Reset FrontOrder queues
+	TICK_SEC = 0.042, -- tight 1-tick server separation (~38-44ms) to minimize 1 HP vulnerability while beating Reset FrontOrder collisions
 	RAMP_TIME = 0.25, -- short echo guard until server starts 0.60s cooldown; Ability.GetCooldown is real gate
 	ABUSE_RECOVER = 0.60,
 	DMG_KEYS = {
@@ -1307,6 +1318,7 @@ local state = {
 	last_toggle_reason = "",
 
 	-- Combat / Auto-OFF tracking
+	was_alive = true,
 	last_combat_at = 0,
 	last_hp = nil,
 	last_hp_time = 0,
@@ -2148,7 +2160,7 @@ function H.try_abuse_shield(me, now, hp, thr, danger, threat_dmg, cd, force_emg)
 		return false
 	end
 
-	local on_cd = cd > 0.015 or now < state.ramp_until
+	local on_cd = cd > 0.015 or now < state.ramp_until or os.clock() < (state.recover_until_clk or 0)
 	local high_focus = state.last_hero_cnt >= 2 or state.last_total_burst >= 450
 	local need_bridge = on_cd and hp <= math.max(thr + 160, 480) and (threat_dmg >= (hp * 0.20) or (hp - threat_dmg) <= 135 or hp <= math.max(340, thr * 0.82))
 	local lethal_now = (hp - threat_dmg) <= math.max(105, state.axe_dunk_floor) and hp <= math.max(thr + 220, 800)
@@ -2190,7 +2202,7 @@ function H.try_abuse_heal(me, now, hp, thr, danger, threat_dmg, cd, force_emg)
 		return false
 	end
 
-	local on_cd = cd > 0.015 or now < state.ramp_until
+	local on_cd = cd > 0.015 or now < state.ramp_until or os.clock() < (state.recover_until_clk or 0)
 	local lethal_floor = math.max(95, state.axe_dunk_floor)
 	local dying_in_cd = on_cd and ((hp - threat_dmg) <= lethal_floor or hp <= math.max(250, math.min(thr * 0.70, 440)))
 	local emergency = (hp - threat_dmg) <= lethal_floor and hp <= math.max(460, thr * 0.85)
@@ -2289,7 +2301,10 @@ function H.update_dots_and_hp(me, now, is_on)
 				end
 				state.last_dot_tick_at = now
 			end
-			if delta >= 12 and not armlet_just_off then
+			local is_huskar_spear_self = (NPC.GetUnitName(me) == "npc_dota_hero_huskar")
+				and delta <= math.max(36, (state.last_hp or hp) * 0.065)
+				and (NPC.IsAttacking(me) or (now <= (state.want_atk_until or -99) + 0.10))
+			if delta >= 12 and (not armlet_just_off) and (not is_huskar_spear_self) then
 				state.last_hit_at = now
 				state.last_hit_dmg = delta
 				for k, sw in pairs(state.enemy_swings) do
@@ -2798,12 +2813,12 @@ function H.scan_threats(me, now, force_scan)
 	local is_auto = ui.auto_thr:Get()
 
 	if is_auto then
+		local single_max = math.max(max_close_hit, melee_incoming_dmg)
 		local auto_floor = is_huskar and 140 or 200
-		local auto_cap = is_huskar and 400 or 500
+		local auto_cap = (is_huskar and (axe_floor > 0 or single_max >= 360)) and 450 or (is_huskar and 400 or 500)
 		local dot_win_dmg = state.dot_active and math.max(25 * state.dot_count, state.dot_dps * 0.55) or 0
 		local aura_pad = enemy_aura_dps * 0.55
 		local m_pad = math.floor(38 + 160 * rtt + 220 * frame_dt + dot_win_dmg + aura_pad + 0.5)
-		local single_max = math.max(max_close_hit, melee_incoming_dmg)
 		local raw_calc = math.max(
 			auto_floor,
 			single_max * 0.95 + m_pad,
@@ -3064,7 +3079,7 @@ function H.start_abuse_toggle(me, armlet, is_on, now, reason)
 		state.toggle_off_at = now
 		state.toggle_off_clk = clk
 		local tick_dt = (GlobalVars and GlobalVars.GetIntervalPerTick and GlobalVars.GetIntervalPerTick()) or 0.0333
-		local pipe_gap = (rtt <= 0.025) and math.max(0.056, tick_dt + 0.022) or math.max(K.TICK_SEC, tick_dt * 2 + 0.002)
+		local pipe_gap = (rtt <= 0.025) and math.max(0.038, tick_dt + 0.005) or math.max(K.TICK_SEC, tick_dt + 0.009)
 		local gap_s = ui.pipeline:Get() and pipe_gap or (rtt + fdt)
 		state.re_on_due_at = now + gap_s
 		state.re_on_due_clk = clk + gap_s
@@ -3084,7 +3099,7 @@ function H.complete_re_on(me, armlet, is_on, now, src_tag)
 	local clk = os.clock()
 	local rtt = H.rtt()
 	local tick_dt = (GlobalVars and GlobalVars.GetIntervalPerTick and GlobalVars.GetIntervalPerTick()) or 0.0333
-	local min_pipe_gap = (rtt <= 0.025) and math.max(0.052, tick_dt + 0.018) or math.max(0.062, tick_dt + 0.028)
+	local min_pipe_gap = math.max(0.037, tick_dt + 0.004)
 	local elapsed_off = clk - (state.toggle_off_clk or 0)
 	if elapsed_off < min_pipe_gap then
 		return false
@@ -3472,8 +3487,9 @@ function H.run_armlet_logic(me, armlet, now)
 	end
 
 	-- 2. Power Treads STR Rescue + Shield & Heal Bridging!
+	local clk_now = os.clock()
 	H.try_treads_str_rescue(me, now, hp, in_danger)
-	local force_emg = is_on and (cd > 0.015 or now < state.ramp_until) and (hp <= math.max(260, thr * 0.65))
+	local force_emg = is_on and (cd > 0.015 or now < state.ramp_until or clk_now < (state.recover_until_clk or 0)) and (hp <= math.max(260, thr * 0.65))
 	H.try_abuse_shield(me, now, hp, p_thr, in_danger, threat_dmg, cd, force_emg)
 	H.try_abuse_heal(me, now, hp, p_thr, in_danger, threat_dmg, cd, force_emg)
 
@@ -3482,7 +3498,6 @@ function H.run_armlet_logic(me, armlet, now)
 
 	-- 3. Fearless 1-Tick Pipelined Armlet Execution (never stalls in melee!)
 	local fdt = H.frame_dt()
-	local clk_now = os.clock()
 	local lead = (ui.pipeline:Get() and (0.14 + rtt * 0.5 + fdt * 1.5) or (0.14 + rtt + fdt * 1.5)) + H.ping_in()
 	local fatal_floor = math.max(45, state.axe_dunk_floor)
 	local on_echo_lock = ((clk_now - (state.toggle_on_clk or 0)) < math.max(0.36, rtt + 0.22))
@@ -5329,6 +5344,23 @@ function H.combat_step(from_frame)
 	state.last_game_time = now
 
 	if not Entity.IsAlive(me) then
+		if state.was_alive then
+			state.was_alive = false
+			local armlet_d = H.get_armlet(me)
+			local is_on_d = armlet_d and H.is_armlet_on(me, armlet_d) or false
+			local has_mod_d = H.has_armlet_mod(me)
+			local cd_d = armlet_d and (Ability.GetCooldown(armlet_d) or 0) or -1
+			local dt_off = (state.toggle_off_clk or 0) > 0 and (clk - state.toggle_off_clk) or -1
+			local dt_reon = (state.toggle_on_clk or 0) > 0 and (clk - state.toggle_on_clk) or -1
+			local dt_hit = (state.last_hit_at or 0) > 0 and (now - state.last_hit_at) or -1
+			local in_rec = clk < (state.recover_until_clk or 0)
+			H.dbg(string.format(
+				"HERO DIED! prev_hp=%s thr=%d fsm=%s on=%s mod=%s cd=%.3f dt_off=%.3f dt_reon=%.3f dt_hit=%.3f reason=%s in_rec=%s",
+				tostring(state.last_hp), math.floor(state.dyn_thr or 0), tostring(state.toggle_fsm),
+				tostring(is_on_d), tostring(has_mod_d), cd_d, dt_off, dt_reon, dt_hit,
+				tostring(state.last_toggle_reason), tostring(in_rec)
+			))
+		end
 		state.toggle_fsm = nil
 		state.projs = {}
 		state.cast_threats = {}
@@ -5342,6 +5374,7 @@ function H.combat_step(from_frame)
 		state.pending_recast = nil
 		return
 	end
+	state.was_alive = true
 
 	if not from_frame then
 		H.check_builtin_conflict(now)
@@ -5814,6 +5847,7 @@ function script.OnModifierDestroy(npc, mod)
 	if not me or not H.same_entity(npc, me) then return end
 	local mn = Modifier.GetName and Modifier.GetName(mod)
 	if mn and K.MOD_ARMLET_SET[mn] then
+		H.dbg("Armlet MOD_DESTROY #" .. tostring(state.toggle_attempt) .. " dt=" .. string.format("%.3f", os.clock() - (state.toggle_off_clk or 0)))
 		local armlet = H.get_armlet(me)
 		if armlet then
 			H.complete_re_on(me, armlet, false, H.now(), "MOD_DESTROY")

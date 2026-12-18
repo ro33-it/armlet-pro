@@ -1,3 +1,17 @@
+[v1.3.7]
+ru:
+- Фикс по четвёртому `debug.log` (`#7` `HP=159` и `#8` `HP=399` на Huskar):
+  - Возвращён плотный 1-тиковый (`33.3мс`) зазор `OFF -> RE-ON` (`K.TICK_SEC = 0.042`, `pipe_gap` `0.038–0.044s`, `min_pipe_gap >= 0.037s`): расширение до `58–65мс` в `v1.3.6` держало героя на `1 HP` два полных тика сервера вместо одного
+  - Добавлен фильтр самоурона `Burning Spears` на Huskar (`4%` HP за атаку) в `H.update_dots_and_hp`: собственная трата HP больше не триггерит ложный `POST_HIT` прямо перед ударом врага (случай `#8` `HP=399`)
+  - Учтён `recover_until_clk` в `H.try_abuse_shield`, `H.try_abuse_heal` и `force_emg`, а потолок авто-порога Huskar расширен до `450` против Axe / сильных тычек
+  - Добавлена точная диагностика смерти `HERO DIED!` (HP, FSM, `cd`, `dt_off`, `dt_reon`, `reason`) и `MOD_DESTROY` в `arp_debug`
+en:
+- Fix from fourth live `debug.log` (`#7` `HP=159` & `#8` `HP=399` on Huskar):
+  - Restored tight 1-tick (`33.3ms`) `OFF -> RE-ON` separation (`K.TICK_SEC = 0.042`, `pipe_gap` `0.038–0.044s`, `min_pipe_gap >= 0.037s`) instead of 2 ticks (`58–65ms`) that exposed `1 HP` twice as long
+  - Filtered Huskar's `Burning Spears` self-cost out of `state.last_hit_at` in `H.update_dots_and_hp` to prevent false `POST_HIT` right before an enemy swing (case `#8` `HP=399`)
+  - Added `recover_until_clk` check to `H.try_abuse_shield`, `H.try_abuse_heal` & `force_emg`, plus `450` auto-cap for Huskar against Axe / heavy hits
+  - Added exact `HERO DIED!` & `MOD_DESTROY` telemetry (`prev_hp`, `thr`, `fsm`, `cd`, `dt_off`, `dt_reon`, `reason`) in `arp_debug`
+
 [v1.3.6]
 ru:
 - Критический фикс по третьему `debug.log` (`#14` `2129.800` и `#12` `2108.366`):
