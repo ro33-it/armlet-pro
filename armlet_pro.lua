@@ -1,4 +1,4 @@
--- Armlet Pro v1.2.3 for Umbrella API v2.0
+-- Armlet Pro v1.2.4 for Umbrella API v2.0
 -- Menu path: Miscellaneous -> In Game -> Armlet Pro
 -- Frame-0 Pipelined Armlet Abuse, True Auto vs Manual HP Threshold (1v1-5v1),
 -- Heal & Shield Abuse Bridging, Pre-Illusion Armlet Enable, Blade Mail Cancel, Big Center Conflict Warning & Fixed HUD
@@ -518,7 +518,7 @@ local L = loc.Get
 local K = {
 	ORDER_ID = "armlet_pro_toggle",
 	DB_KEY = "armlet_pro",
-	VERSION = "v1.2.3",
+	VERSION = "v1.2.4",
 	UPD_HEAD_API = "https://api.github.com/repos/ro33-it/armlet-pro/git/ref/heads/main",
 	UPD_MIRRORS = {
 		{ name = "GitHub Raw", base = "https://raw.githubusercontent.com/ro33-it/armlet-pro/", bust = true },
@@ -532,19 +532,28 @@ local K = {
 	UPD_CHECK_SEC = 300,
 	CHANGELOG = {
 		ru = {
-			"Критическое исправление выживаемости в ближнем бою (против Axe и любого фокуса):",
-			"1) Убрана блокировка сброса от `axe_dunk_floor` (`530 HP`) — раньше симулятор ошибочно считал, что любой сброс умрёт об ульту Акса, и вообще переставал переключать Армлет!",
-			"2) Починена асимметрия окна удержания (`hold_for_hit`): убраны фантомные блокировки на 0.65с и предсказанный ритм; удержание работает только на реальную тычку в ближайшие `<= 0.16с` с безопасным запасом HP (в т.ч. под `Counter Helix`)",
-			"3) Пороговый сброс (`FRAME_THR`) и `POST_HIT` теперь срабатывают прямо в `OnFrame()` с нулевой задержкой + добавлен `PRE_STUN` (сброс ДО прилёта стана/ульты Акса) и авто-переключение `Power Treads → Сила` при низком HP",
+			"Устранены две скрытые причины смертей в бою (`v1.2.4`):",
+			"1) Устранена коллизия на границе серверного тика (шаг пайплайна `0.050s` / ~1.5 тика вместо рискованных `0.036s`) — `RE-ON` больше никогда не теряется и не оставляет на 1 HP до watchdog",
+			"2) Исправлен ложный сброс при `499 HP` и от `Berserker's Call`: авто-порог сброса держится в оптимальном окне `190–430 HP` (без суицидальных сбросов ради +50 HP на 499 HP), `PRE_STUN` убран с Call и срабатывает только при `HP <= 340` и безопасной рампе",
+			"3) Приоритетная проверка модификаторов `MOD_ARMLET_SET` перед `GetToggleState` исключает ложные повторные нажатия",
 		},
 		en = {
-			"Critical combat survival overhaul (vs Axe & heavy focus):",
-			"1) Removed the `axe_dunk_floor` (`530 HP`) lock inside `eval_toggle_safety` — previously prevented Armlet toggling whenever Axe was near!",
-			"2) Fixed `hold_for_hit` window asymmetry & removed speculative rhythm blocks: holds ONLY for a confirmed incoming hit within `<= 0.16s` when current HP safely tanks it (including Counter Helix buffer)",
-			"3) Threshold reset (`FRAME_THR`) + `POST_HIT` now fire directly inside `OnFrame()` at 0ms frame latency + added `PRE_STUN` (resets BEFORE incoming stuns/Axe dunk hit) & auto `Power Treads → STR` rescue",
+			"Eliminated two remaining combat death causes (`v1.2.4`):",
+			"1) Eliminated 35ms same-tick collision (`0.050s` safe pipeline spacing vs jittery `0.036s`) so `RE-ON` never gets dropped or stuck at 1 HP",
+			"2) Fixed `499 HP` & `Berserker's Call` suicide toggles: Auto reset ceiling tuned to `190–430 HP` (only resets when gaining `>= 85 HP` or after real hits), removed `axe_berserkers_call` from `PRE_STUN`, and gated `PRE_STUN` to `HP <= 340` with safe ramp",
+			"3) Prioritized `MOD_ARMLET_SET` modifier check before `GetToggleState` to prevent false state flips",
 		},
 	},
 	CHANGELOG_HISTORY = {
+		{
+			ver = "v1.2.3",
+			ru = {
+				"Убрана блокировка от `axe_dunk_floor` (`530 HP`), починена симметрия `hold_for_hit`, добавлены `FRAME_THR` в `OnFrame()`, `PRE_STUN` и `Power Treads → Сила`",
+			},
+			en = {
+				"Removed `axe_dunk_floor` (`530 HP`) lock, fixed `hold_for_hit` symmetry, added `FRAME_THR` in `OnFrame()`, `PRE_STUN` & `Power Treads → STR`",
+			},
+		},
 		{
 			ver = "v1.2.2",
 			ru = {
@@ -723,8 +732,8 @@ local K = {
 		modifier_item_mordiggians_oath = true,
 	},
 	ICON_ARMLET = "panorama/images/items/armlet_png.vtex_c",
-	TICK_SEC = 0.036, -- exact 1 server tick + safety epsilon so OFF & RE-ON never collide in the same tick
-	RAMP_TIME = 0.56, -- real gate is Ability.GetCooldown(armlet) <= 0.005; RAMP_TIME is -wtf safety backup
+	TICK_SEC = 0.050, -- safe 1.5-tick gap so OFF & RE-ON never collide into the same 33ms server tick
+	RAMP_TIME = 0.55, -- real gate is Ability.GetCooldown(armlet) <= 0.005; RAMP_TIME is -wtf safety backup
 	ABUSE_RECOVER = 0.60,
 	DMG_KEYS = {
 		"damage", "base_damage", "max_damage", "damage_max", "impact_damage",
@@ -1002,7 +1011,7 @@ local K = {
 		sven_storm_bolt = true, skeleton_king_hellfire_blast = true, chaos_knight_chaos_bolt = true,
 		vengefulspirit_magic_missile = true, tiny_avalanche = true, earthshaker_fissure = true,
 		nyx_assassin_impale = true, slardar_slithereen_crush = true, centaur_hoof_stomp = true,
-		axe_culling_blade = true, axe_berserkers_call = true, lina_light_strike_array = true,
+		axe_culling_blade = true, lina_light_strike_array = true,
 		lion_impale = true, alchemist_unstable_concoction = true, ogre_magi_fireblast = true,
 		rubick_telekinesis = true, primal_beast_rock_throw = true, tusk_walrus_punch = true,
 		sandking_burrowstrike = true, sven_warcry = false, windrunner_shackleshot = true,
@@ -1805,14 +1814,13 @@ end
 
 function H.is_armlet_on(me, armlet)
 	if not me or not armlet then return false end
-	if Ability and type(Ability.GetToggleState) == "function" then
-		local ts = Ability.GetToggleState(armlet)
-		if ts ~= nil then return ts == true end
-	end
 	for mod_name in pairs(K.MOD_ARMLET_SET) do
 		if NPC.HasModifier(me, mod_name) then
 			return true
 		end
+	end
+	if Ability and type(Ability.GetToggleState) == "function" then
+		return Ability.GetToggleState(armlet) == true
 	end
 	return false
 end
@@ -2609,21 +2617,22 @@ function H.scan_threats(me, now, force_scan)
 
 	if is_auto then
 		local auto_floor = is_huskar and 140 or 190
-		local auto_cap = 500
+		local auto_cap = is_huskar and 380 or 420
 		local dot_win_dmg = state.dot_active and math.max(25 * state.dot_count, state.dot_dps * 0.60) or 0
 		local aura_pad = enemy_aura_dps * 0.60
 		local m_pad = math.floor(38 + 200 * rtt + 260 * frame_dt + dot_win_dmg + aura_pad + 0.5)
 		local single_max = math.max(max_close_hit, melee_incoming_dmg)
 		local raw_calc = math.max(
 			auto_floor,
-			single_max + m_pad,
-			125 + 0.48 * immediate_burst
+			single_max * 0.90 + m_pad,
+			125 + 0.42 * immediate_burst
 		)
 		local toggle_calc = math.ceil(raw_calc / 10) * 10
 		if axe_floor > 0 then
 			toggle_calc = math.max(toggle_calc, math.ceil(axe_floor / 10) * 10)
+			auto_cap = math.max(auto_cap, 460)
 		end
-		raw_thr = H.clamp(toggle_calc, auto_floor, auto_cap)
+		raw_thr = H.clamp(toggle_calc, auto_floor, math.min(500, auto_cap))
 
 		local focus_extra = 55 * math.max(0, focus_cnt - 1) + (has_bash_threat and 75 or 0) + (has_disable_threat and 110 or 0)
 		local surv_calc = math.floor(math.max(total_burst, cycle_pressure * 1.15) + m_pad + focus_extra - shield_absorb + 0.5)
@@ -2855,7 +2864,7 @@ function H.start_abuse_toggle(me, armlet, is_on, now, reason)
 		state.toggle_off_at = now
 		state.toggle_off_clk = clk
 		local tick_dt = (GlobalVars and GlobalVars.GetIntervalPerTick and GlobalVars.GetIntervalPerTick()) or 0.0333
-		local pipe_gap = math.max(K.TICK_SEC, tick_dt + 0.0025)
+		local pipe_gap = math.max(K.TICK_SEC, tick_dt + 0.016)
 		local gap_s = ui.pipeline:Get() and pipe_gap or (rtt + fdt)
 		state.re_on_due_at = now + gap_s
 		state.re_on_due_clk = clk + gap_s
@@ -3024,7 +3033,7 @@ function H.eval_toggle_safety(hp, hits)
 	local rtt = ping_out + ping_in
 	local fdt = H.frame_dt()
 	local tick_dt = (GlobalVars and GlobalVars.GetIntervalPerTick and GlobalVars.GetIntervalPerTick()) or 0.0333
-	local pipe_gap = ui.pipeline:Get() and math.max(K.TICK_SEC, tick_dt + 0.0025) or (rtt + fdt)
+	local pipe_gap = ui.pipeline:Get() and math.max(K.TICK_SEC, tick_dt + 0.016) or (rtt + fdt)
 	local t_off_srv = ping_out
 	local t_on_srv = ping_out + pipe_gap
 	local bonus_hp = state.armlet_bonus_hp or 550
@@ -3056,7 +3065,7 @@ function H.eval_toggle_safety(hp, hits)
 		if eta_srv <= 0.62 then
 			all_06s_dmg = all_06s_dmg + h.dmg
 		end
-		if h.is_stun and eta_srv > (t_on_srv + 0.03) and eta_srv <= 0.55 and hp < (bonus_hp - 35) then
+		if h.is_stun and eta_srv > (t_on_srv + 0.04) and eta_srv <= 0.45 and hp <= 340 then
 			can_pre_stun = true
 		end
 		if eta_srv >= math.max(0.003, t_off_srv - 0.008) then
@@ -3079,7 +3088,7 @@ function H.eval_toggle_safety(hp, hits)
 	local stay_hp_safe = (hp - soon_stay_dmg) > safe_tank_floor
 	local stay_kills_soon = (hp - soon_stay_dmg) <= true_lethal_floor
 	local hold_for_hit = (soonest_srv <= (t_on_srv + 0.14)) and (die_in_1hp_gap or die_during_ramp) and stay_hp_safe
-	if die_in_1hp_gap then
+	if die_in_1hp_gap or die_during_ramp then
 		can_pre_stun = false
 	end
 
@@ -3130,7 +3139,8 @@ function H.fast_frame_tick()
 	if cd > 0.005 or now < state.ramp_until then return end
 
 	local thr = math.min(state.dyn_thr or 280, 500)
-	local post_thr = math.min(math.max(thr, state.max_close_hit + 55), 500)
+	local gain_cap = (state.armlet_bonus_hp or 550) - 85
+	local post_thr = math.min(math.max(thr, state.max_close_hit + 55), gain_cap, 500)
 	local just_hit = (now - state.last_hit_at) <= 0.16
 	if (just_hit and hp <= post_thr) or hp <= thr then
 		local hits = H.collect_imminent_hits(me, now)
@@ -3224,7 +3234,8 @@ function H.run_armlet_logic(me, armlet, now)
 		elseif not sim.die_in_1hp_gap then
 			local just_hit = (now - state.last_hit_at) <= 0.20
 			local toggle_thr = math.min(thr, 500)
-			local post_hit_thr = math.min(math.max(toggle_thr, state.max_close_hit + 55), 500)
+			local gain_cap = (state.armlet_bonus_hp or 550) - 85
+			local post_hit_thr = math.min(math.max(toggle_thr, state.max_close_hit + 55), gain_cap, 500)
 			if just_hit and hp <= post_hit_thr then
 				if H.start_abuse_toggle(me, armlet, true, now, "POST_HIT") then
 					return

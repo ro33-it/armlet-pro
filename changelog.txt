@@ -1,3 +1,15 @@
+[v1.2.4]
+ru:
+- Устранены две скрытые причины смертей в бою:
+  - Устранена коллизия 35мс на границе серверного тика (`pipe_gap = 0.050s` вместо `0.036s`) — `RE-ON` больше никогда не теряется и не оставляет на 1 HP до watchdog
+  - Убран суицидальный сброс на `499 HP` и от `Berserker's Call`: авто-порог ограничен оптимальным диапазоном `190–420 HP` (`460` против Axe), `POST_HIT` срабатывает только при выигрыше `>= 85 HP`, а `PRE_STUN` только при `HP <= 340` и безопасной рампе
+  - Приоритетная проверка модификаторов `MOD_ARMLET_SET` перед `GetToggleState`
+en:
+- Eliminated two remaining combat death causes:
+  - Fixed 35ms same-tick server collision (`pipe_gap = 0.050s` vs `0.036s`) so `RE-ON` never drops or strands hero at 1 HP
+  - Stopped `499 HP` & `Berserker's Call` suicide toggles: tuned Auto reset range to `190–420 HP` (`460` vs Axe), `POST_HIT` requires `>= 85 HP` gain, and `PRE_STUN` only triggers at `HP <= 340` with safe ramp
+  - Prioritized `MOD_ARMLET_SET` modifier check before `GetToggleState`
+
 [v1.2.3]
 ru:
 - Критический фикс выживаемости в ближнем бою (против Axe и любого плотного фокуса):
