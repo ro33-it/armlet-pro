@@ -518,7 +518,7 @@ local L = loc.Get
 local K = {
 	ORDER_ID = "armlet_pro_toggle",
 	DB_KEY = "armlet_pro",
-	VERSION = "v1.3.8",
+	VERSION = "v1.3.9",
 	UPD_HEAD_API = "https://api.github.com/repos/ro33-it/armlet-pro/git/ref/heads/main",
 	UPD_MIRRORS = {
 		{ name = "GitHub Raw", base = "https://raw.githubusercontent.com/ro33-it/armlet-pro/", bust = true },
@@ -532,21 +532,26 @@ local K = {
 	UPD_CHECK_SEC = 300,
 	CHANGELOG = {
 		ru = {
-			"Крупный фикс выживаемости в ближнем бою (Axe / 1v5, `v1.3.8`):",
-			"1) Исправлена дыра в `hold_for_hit` vs `die_during_ramp`: раньше скрипт проверял смерть на рампе до `0.30s`, а удерживал тогл только до `0.17s` — в окне замаха Axe `0.18–0.30s` `POST_HIT` всё равно выключал Армлет и умирал в разгон HP!",
-			"2) `EMERG_SYNC` больше не прыгает в `1 HP`, если подтверждённый удар прилетает прямо внутрь окна выключенного Армлета (`die_in_1hp_gap`), а `update_dots_and_hp` больше не стирает чужой активный замах (`enemy_swings`) за `0.18s` до удара из-за тика Helix/крипа",
-			"3) Зазор `RE-ON` откалиброван строго выше серверного `toggle_cooldown = 0.036s` из `items.json` (`>= 41мс`), а `Watchdog` ускорен с `0.36s` до `0.15s` при подтверждённом `OFF` (`not is_on and not has_mod and not tog_state`)",
-			"4) Учитываются резервные мили-атаки (`src=atk`) от `die_in_1hp_gap`, а потолок Huskar при уроне `>= 300` поднят до `480` чтобы хватало HP пережить тычку до `POST_HIT`",
+			"Точный фикс по двум смертям `HERO DIED!` из `debug.log` (`v1.3.9`):",
+			"1) Пофикшена смерть №1 (`строка 534`, `on=false mod=false dt_reon=0.591`): `watchdog_on` больше не снимает замок из-за устаревшего `has_mod == true` до ответа сервера, игнорирует рассинхрон клиентского `GetToggleState` и при `not has_mod` автоматически повторяет `ON` до 3 раз каждые `rtt+0.06с` + `LOW_HP_ON` больше не блокируется `0.59с` замком при реально выключенном Армлете",
+			"2) Пофикшена смерть №2 (`строка 1076`, `THR_480` на `HP=365 -> prev_hp=123`): убрана накрутка `+124` Counter Helix внутрь разовой тычки `sw.dmg` (из-за которой `stay_hp_safe` становился `false` и отключал `hold_for_hit`), откалиброван `attack_point` (`0.45/aps`), `src=atk` защищает рампу, а при `HP`, переживающем удар, скрипт ждёт тычку и сразу жмёт `POST_HIT`",
 		},
 		en = {
-			"Major melee survival overhaul (Axe / 1v5, `v1.3.8`):",
-			"1) Fixed `hold_for_hit` vs `die_during_ramp` window mismatch (`0.17s` vs `0.30s`): toggles no longer fire into active `0.18–0.30s` melee swings that kill mid-ramp",
-			"2) Blocked `EMERG_SYNC` from suiciding into `1 HP` during `die_in_1hp_gap`, and stopped `update_dots_and_hp` from erasing active `enemy_swings` `0.18s` early on unrelated Helix/creep damage",
-			"3) Tuned `RE-ON` gap cleanly past Dota 2's `0.036s` `toggle_cooldown` (`>= 41ms`), and cut stuck-OFF `Watchdog` recovery from `0.36s` down to `0.15s` when confirmed OFF",
-			"4) Fallback `atk` windups now guard `die_in_1hp_gap`, and Huskar's `auto_cap` scales to `480` against `>= 300` hits so tank-then-`POST_HIT` always has headroom",
+			"Exact fix for both `HERO DIED!` traces in `debug.log` (`v1.3.9`):",
+			"1) Fixed Death #1 (`line 534`, `on=false mod=false dt_reon=0.591`): `watchdog_on` no longer unlocks early on stale `has_mod` before server ack, ignores desynced `GetToggleState`, retries `ON` up to 3x (`rtt+0.06s`) whenever `not has_mod`, and `LOW_HP_ON` is no longer blocked for `0.59s` when Armlet is truly OFF",
+			"2) Fixed Death #2 (`line 1076`, `THR_480` at `HP=365 -> prev_hp=123`): split phantom `+124` Counter Helix out of clean single-hit `sw.dmg` (which broke `stay_hp_safe` / `hold_for_hit`), calibrated fallback `atk_pt` (`0.45/aps`), guarded ramp on `src=atk`, and tanks survivable melee hits for instant `POST_HIT`",
 		},
 	},
 	CHANGELOG_HISTORY = {
+		{
+			ver = "v1.3.8",
+			ru = {
+				"Выровнено окно `hold_for_hit` до `0.30s`, защита `EMERG_SYNC` от `1 HP`, сохранность `enemy_swings` и зазор `RE-ON >= 41мс`",
+			},
+			en = {
+				"Aligned `hold_for_hit` window to `0.30s`, blocked `EMERG_SYNC` in `1 HP` gap, preserved `enemy_swings` & `RE-ON >= 41ms`",
+			},
+		},
 		{
 			ver = "v1.3.7",
 			ru = {
@@ -1309,6 +1314,8 @@ local state = {
 	toggle_attempt = 0,
 	re_on_sent_attempt = 0,
 	watchdog_retried_attempt = 0,
+	watchdog_retries = 0,
+	saw_off_ack = false,
 	recover_until_clk = 0,
 	auto_off_at = 0,
 	auto_off_clk = 0,
@@ -1608,7 +1615,7 @@ function H.unit_hit_damage(u, me, arm_m, mag_m, blk, s_amp, illu_mult)
 	local passives_off = NPC.HasState(u, Enum.ModifierState.MODIFIER_STATE_PASSIVES_DISABLED)
 	local max_crit_mult = 1.0
 	local extra_flat = 0
-	local proc_magic, proc_phys, proc_pure = 0, 0, 0
+	local proc_magic, proc_phys, proc_pure, helix_pure = 0, 0, 0, 0
 	local hit_mult = 1
 	local has_bash = false
 
@@ -1651,7 +1658,7 @@ function H.unit_hit_damage(u, me, arm_m, mag_m, blk, s_amp, illu_mult)
 					hit_mult = 2
 				elseif an == "axe_counter_helix" and not passives_off and Ability.GetCooldown(ab) <= 0.4 then
 					local hd = Ability.GetLevelSpecialValueFor(ab, "damage") or 165
-					proc_pure = proc_pure + hd * 0.75
+					helix_pure = helix_pure + hd * 0.75
 				elseif not passives_off and (an == "slardar_bash" or an == "spirit_breaker_greater_bash" or an == "faceless_void_time_lock" or an == "troll_warlord_berserkers_rage") then
 					has_bash = true
 				end
@@ -1695,8 +1702,9 @@ function H.unit_hit_damage(u, me, arm_m, mag_m, blk, s_amp, illu_mult)
 		proc_phys = proc_phys + (Modifier.GetStackCount(sw_mod) or 0) * 28
 	end
 	local phys_total = math.max(0, (raw_atk * max_crit_mult + extra_flat + proc_phys) * arm_m - blk)
-	local single_hit = phys_total + (proc_magic * (1.0 + amp) * mag_m) + proc_pure
-	return single_hit, single_hit * hit_mult, has_bash
+	local clean_hit = phys_total + (proc_magic * (1.0 + amp) * mag_m) + proc_pure
+	local single_hit = clean_hit + helix_pure
+	return single_hit, single_hit * hit_mult, has_bash, clean_hit
 end
 
 function H.eval_enemy_items(u, me, d, move_spd, s_amp, arm_m, mag_m)
@@ -2536,8 +2544,8 @@ function H.scan_threats(me, now, force_scan)
 							end
 
 							local s_amp = (is_hero and not is_illu) and H.spell_amp(u) or 0
-							local single_atk, burst_atk, u_bash = H.unit_hit_damage(u, me, arm_m, mag_m, blk, s_amp, illu_mult)
-							local phys_hit = single_atk
+							local single_atk, burst_atk, u_bash, clean_hit = H.unit_hit_damage(u, me, arm_m, mag_m, blk, s_amp, illu_mult)
+							local phys_hit = clean_hit or single_atk
 							if u_bash and d <= (atk_r + 220) then
 								has_bash_threat = true
 							end
@@ -2548,7 +2556,7 @@ function H.scan_threats(me, now, force_scan)
 								close_enemies[#close_enemies + 1] = {
 									unit = u,
 									idx = idx,
-									dmg = single_atk,
+									dmg = clean_hit or single_atk,
 									burst = burst_atk,
 									is_ranged = NPC.IsRanged(u),
 									atk_r = atk_r,
@@ -2563,12 +2571,13 @@ function H.scan_threats(me, now, force_scan)
 								enemy_near = true
 							end
 							if (is_hero or is_tower or is_rosh) and not is_illu and not cant_act and not disarmed and d <= (atk_r + 220) then
-								if burst_atk > max_close_hit then max_close_hit = burst_atk end
+								local eff_close = clean_hit or single_atk
+								if eff_close > max_close_hit then max_close_hit = eff_close end
 							end
 							if attacking_me then
 								state.last_combat_at = now
 								if not NPC.IsRanged(u) and ui.melee_sync:Get() then
-									melee_incoming_dmg = melee_incoming_dmg + burst_atk
+									melee_incoming_dmg = melee_incoming_dmg + (clean_hit or single_atk)
 									-- Strictly read REAL active swings recorded by OnUnitAnimation (never fabricate fake infinite swings!)
 									local sw = state.enemy_swings[idx]
 									if sw then
@@ -3087,12 +3096,14 @@ function H.start_abuse_toggle(me, armlet, is_on, now, reason)
 	if H.send_armlet_toggle(me, armlet) then
 		state.toggle_attempt = state.toggle_attempt + 1
 		state.re_on_sent_attempt = 0
+		state.watchdog_retries = 0
+		state.saw_off_ack = false
 		state.toggle_fsm = "need_re_on"
 		state.toggle_off_at = now
 		state.toggle_off_clk = clk
 		local tick_dt = (GlobalVars and GlobalVars.GetIntervalPerTick and GlobalVars.GetIntervalPerTick()) or 0.0333
-		-- Must clear Dota 2 item_armlet toggle_cooldown (0.036s) so RE-ON is never rejected by server tick T+1!
-		local pipe_gap = math.max(K.TICK_SEC, tick_dt + 0.009)
+		-- Clear Dota 2 item_armlet toggle_cooldown (0.036s) cleanly even under minor frame/tick skew
+		local pipe_gap = math.max(0.044, tick_dt + 0.010)
 		local gap_s = ui.pipeline:Get() and pipe_gap or (rtt + fdt)
 		state.re_on_due_at = now + gap_s
 		state.re_on_due_clk = clk + gap_s
@@ -3112,7 +3123,7 @@ function H.complete_re_on(me, armlet, is_on, now, src_tag)
 	local clk = os.clock()
 	local rtt = H.rtt()
 	local tick_dt = (GlobalVars and GlobalVars.GetIntervalPerTick and GlobalVars.GetIntervalPerTick()) or 0.0333
-	local min_pipe_gap = math.max(0.041, tick_dt + 0.008)
+	local min_pipe_gap = math.max(0.042, tick_dt + 0.009)
 	local elapsed_off = clk - (state.toggle_off_clk or 0)
 	if elapsed_off < min_pipe_gap then
 		return false
@@ -3125,13 +3136,15 @@ function H.complete_re_on(me, armlet, is_on, now, src_tag)
 				local fdt = H.frame_dt()
 				local rtt = H.rtt()
 				state.re_on_sent_attempt = state.toggle_attempt
+				state.watchdog_retries = 0
+				state.saw_off_ack = (not H.has_armlet_mod(me))
 				state.toggle_fsm = "watchdog_on"
 				state.toggle_on_at = now
 				state.toggle_on_clk = clk
 				state.ramp_until = now + K.RAMP_TIME
 				-- Allow full +550/+660 HP Armlet strength ramp (0.60s) before starting another OFF->ON cycle!
 				state.recover_until_clk = clk + 0.59
-				local wd_wait = math.max(0.15, rtt + fdt * 3 + 0.07)
+				local wd_wait = math.max(0.11, rtt + fdt * 2 + 0.06)
 				state.watchdog_until = now + wd_wait
 				state.watchdog_until_clk = clk + wd_wait
 				state.last_order_at = now
@@ -3182,31 +3195,34 @@ function H.tick_toggle_fsm(me, armlet, is_on, now)
 	elseif state.toggle_fsm == "watchdog_on" then
 		local cd = Ability.GetCooldown(armlet) or 0
 		local has_mod = H.has_armlet_mod(me)
-		local tog_state = (Ability and type(Ability.GetToggleState) == "function") and (Ability.GetToggleState(armlet) == true) or false
-		-- Unlock strictly when server confirms ON (`has_mod` or `is_on and cd > 0.04`), NEVER on cd>0.04 while still OFF!
-		if has_mod or (is_on and cd > 0.04) then
+		if not has_mod then
+			state.saw_off_ack = true
+		end
+		local ack_elapsed = clk - (state.toggle_on_clk or 0)
+		-- Never unlock early on stale pre-OFF has_mod! Require fresh cd > 0.04 OR saw_off_ack/RTT-confirmed has_mod.
+		if (has_mod and cd > 0.04) or (has_mod and (state.saw_off_ack or ack_elapsed >= math.max(0.085, rtt + 0.045))) then
 			state.toggle_fsm = nil
 			return false
 		end
 		if clk >= state.watchdog_until_clk then
-			-- Guard against blind double-toggle: retry at most ONCE per attempt, only when modifier & GetToggleState are BOTH false!
-			if (state.watchdog_retried_attempt ~= state.toggle_attempt) and (not is_on) and (not has_mod) and (not tog_state) and H.can_toggle_now(me, armlet) and cd <= 0.005 then
+			-- Server truth is has_mod: if still OFF, retry unconditionally (up to 3x, ignoring client tog_state desync)!
+			if (not has_mod) and (state.watchdog_retries or 0) < 3 and H.can_toggle_now(me, armlet) and cd <= 0.005 then
+				state.watchdog_retries = (state.watchdog_retries or 0) + 1
 				state.watchdog_retried_attempt = state.toggle_attempt
 				H.send_armlet_toggle(me, armlet)
 				state.toggle_on_at = now
 				state.toggle_on_clk = clk
 				state.ramp_until = now + K.RAMP_TIME
 				state.recover_until_clk = clk + 0.59
-				local wd_wait = math.max(0.18, rtt + fdt * 3 + 0.09)
+				local wd_wait = math.max(0.11, rtt + fdt * 2 + 0.05)
 				state.watchdog_until = now + wd_wait
 				state.watchdog_until_clk = clk + wd_wait
 				state.last_order_at = now
 				state.last_order_clk = clk
-				H.dbg("Armlet Watchdog #" .. tostring(state.toggle_attempt) .. ": recovered stuck-OFF -> ON!")
+				H.dbg("Armlet Watchdog #" .. tostring(state.toggle_attempt) .. " (try " .. tostring(state.watchdog_retries) .. "): recovered stuck-OFF -> ON!")
 				return true
 			end
-			-- If still OFF on server cooldown, stay in watchdog_on until cd finishes instead of releasing to LOW_HP_ON!
-			if (not is_on) and (not has_mod) and (not tog_state) and cd > 0.005 and (clk - (state.toggle_on_clk or 0)) < 0.72 then
+			if (not has_mod) and cd > 0.005 and ack_elapsed < 0.72 then
 				H.dbg_gate("wd_cd", string.format("Watchdog waiting cd=%.3fs while OFF", cd))
 				return true
 			end
@@ -3283,13 +3299,24 @@ function H.collect_imminent_hits(me, now)
 				end
 			end
 		end
-		-- Only add confirmed active melee windups if OnUnitAnimation missed the sequence (never block on speculative rhythm!)
+		-- Active melee windup fallback when OnUnitAnimation missed or elapsed between hits (uses calibrated atk_pt & rhythm)
 		for i = 1, #state.enemy_close do
 			local ce = state.enemy_close[i]
 			if ce and not seen_sw[ce.idx] and ce.unit and Entity.IsAlive(ce.unit) then
-				if (not ce.is_ranged) and NPC.IsAttacking(ce.unit) and ce.dmg > 12 then
-					local est_pt = H.clamp(0.24 / math.max(0.5, ce.aps), 0.08, 0.24)
-					hits[#hits + 1] = { eta = est_pt, dmg = ce.dmg, src = "atk", speculative = true }
+				if (not ce.is_ranged) and ce.dmg > 12 then
+					local rhy = state.enemy_rhythm[ce.idx]
+					local est_pt = nil
+					if NPC.IsAttacking(ce.unit) then
+						est_pt = (rhy and rhy.atk_pt and rhy.atk_pt > 0.06) and rhy.atk_pt or H.clamp(0.45 / math.max(0.4, ce.aps), 0.14, 0.34)
+					elseif ce.attacking and rhy and rhy.next_hit_at then
+						local r_eta = rhy.next_hit_at - now
+						if r_eta >= 0.02 and r_eta <= 0.32 then
+							est_pt = r_eta
+						end
+					end
+					if est_pt then
+						hits[#hits + 1] = { eta = est_pt, dmg = ce.dmg, src = "atk", speculative = true }
+					end
 				end
 			end
 		end
@@ -3375,7 +3402,7 @@ function H.eval_toggle_safety(hp, hits)
 				if (hp_off - cum_toggle_dmg) <= 2 then
 					die_in_1hp_gap = true
 				end
-			elseif confirmed and eta_srv <= ramp_check_win then
+			elseif eta_srv <= ramp_check_win then
 				cum_toggle_dmg = cum_toggle_dmg + h.dmg
 				local ramp_hp = hp_off + math.min(bonus_hp, ((eta_srv - t_on_srv) / 0.60) * bonus_hp) - cum_toggle_dmg
 				if ramp_hp <= true_lethal_floor then
@@ -3386,7 +3413,8 @@ function H.eval_toggle_safety(hp, hits)
 	end
 
 	-- Hold whenever toggling now would die at 1 HP OR mid-ramp while staying cleanly tanks the hit!
-	local stay_hp_safe = (hp - soon_stay_dmg) > safe_tank_floor
+	local hold_stay_dmg = math.max(soon_stay_dmg, (soonest_dmg > 0 and soonest_srv <= ramp_check_win) and soonest_dmg or 0)
+	local stay_hp_safe = (hp - hold_stay_dmg) > safe_tank_floor
 	local stay_kills_soon = soon_stay_dmg > 0 and (hp - soon_stay_dmg) <= true_lethal_floor
 	local hold_for_hit = (soonest_srv <= ramp_check_win) and (die_in_1hp_gap or die_during_ramp) and stay_hp_safe
 	if die_in_1hp_gap or die_during_ramp then
@@ -3514,8 +3542,7 @@ function H.run_armlet_logic(me, armlet, now)
 	local fdt = H.frame_dt()
 	local lead = (ui.pipeline:Get() and (0.14 + rtt * 0.5 + fdt * 1.5) or (0.14 + rtt + fdt * 1.5)) + H.ping_in()
 	local fatal_floor = math.max(45, state.axe_dunk_floor)
-	local on_echo_lock = ((clk_now - (state.toggle_on_clk or 0)) < math.max(0.36, rtt + 0.22))
-		or (clk_now < (state.recover_until_clk or 0))
+	local on_echo_lock = (clk_now - (state.toggle_on_clk or 0)) < math.max(0.15, rtt + 0.10)
 	local auto_off_lock = (clk_now - (state.auto_off_clk or 0)) < 0.45
 	if not is_on then
 		if (not on_echo_lock) and ui.proj_sync:Get() and any_proj and total_soon_dmg > 0 then
@@ -3549,9 +3576,11 @@ function H.run_armlet_logic(me, armlet, now)
 			local post_cap = is_auto and 500 or toggle_thr
 			local post_hit_thr = is_auto and math.min(math.max(toggle_thr, state.max_close_hit + 55), post_cap, 500) or toggle_thr
 			local safe_win = H.is_safe_toggle_window(hp, now, any_proj, proj_eta, proj_dmg, melee_dmg)
+			-- When HP easily survives one clean melee hit and melee enemies are swinging, prefer waiting to POST_HIT after their hit!
+			local wait_melee_tank = (melee_dmg or 0) > 0 and hp > math.max(state.max_close_hit + 60, 290) and hp > (state.axe_dunk_floor or 0)
 			if just_hit and hp <= post_hit_thr and safe_win then
 				if H.start_abuse_toggle(me, armlet, true, now, "POST_HIT") then return end
-			elseif hp <= toggle_thr then
+			elseif hp <= toggle_thr and (not wait_melee_tank) then
 				if safe_win then
 					if H.start_abuse_toggle(me, armlet, true, now, "THR_" .. tostring(toggle_thr)) then return end
 				else
@@ -5612,18 +5641,18 @@ function script.OnUnitAnimation(data)
 			local aps = (NPC.GetAttacksPerSecond and NPC.GetAttacksPerSecond(data.unit)) or 1.0
 			local atk_pt = (data.castpoint and data.castpoint > 0.03 and data.castpoint < 1.2)
 				and data.castpoint
-				or H.clamp((1.0 / math.max(0.25, aps)) * 0.30, 0.08, 0.48)
+				or H.clamp(0.45 / math.max(0.35, aps), 0.12, 0.48)
 			local arm_m = H.armor_mult(me)
 			local mag_m = H.magic_mult(me)
 			local blk = H.get_damage_block(me)
 			local s_amp = NPC.IsHero(data.unit) and H.spell_amp(data.unit) or 0
-			local _, burst_est = H.unit_hit_damage(data.unit, me, arm_m, mag_m, blk, s_amp, NPC.IsIllusion(data.unit) and 0.42 or 1.0)
+			local _, _, _, clean_est = H.unit_hit_damage(data.unit, me, arm_m, mag_m, blk, s_amp, NPC.IsIllusion(data.unit) and 0.42 or 1.0)
 			local period = 1.0 / math.max(0.2, aps)
 			state.enemy_swings[idx] = {
 				unit = data.unit,
 				hit_at = now + atk_pt,
 				expire_at = now + atk_pt + 0.16,
-				dmg = burst_est,
+				dmg = clean_est,
 			}
 			state.enemy_rhythm[idx] = {
 				period = period,

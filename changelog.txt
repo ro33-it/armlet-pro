@@ -1,3 +1,13 @@
+[v1.3.9]
+ru:
+- Точный фикс по двум смертям `HERO DIED!` из `debug.log`:
+  - Исправлена смерть №1 (`строка 534`, `on=false mod=false dt_reon=0.591`): `watchdog_on` больше не снимается из-за устаревшего `has_mod == true` до ответа сервера, игнорирует рассинхрон `GetToggleState`, до 3 раз повторяет `ON` при `not has_mod`, а `LOW_HP_ON` больше не блокируется на `0.59с`, если Армлет реально выключен
+  - Исправлена смерть №2 (`строка 1076`, `THR_480` на `HP=365 -> prev_hp=123`): разделён чистый удар `clean_hit` и пассивный `+124` Counter Helix (который ломал `stay_hp_safe` и отключал `hold_for_hit`), откалиброван `atk_pt` (`0.45/aps`), добавлена защита рампы для `src=atk`, и при переживаемом ударе в мили скрипт ждёт тычку ради чистого `POST_HIT`
+en:
+- Exact fix for both `HERO DIED!` traces in `debug.log`:
+  - Fixed Death #1 (`line 534`, `on=false mod=false dt_reon=0.591`): `watchdog_on` no longer unlocks early on stale pre-OFF `has_mod`, ignores client `GetToggleState` desync, retries `ON` up to 3x whenever `not has_mod`, and stops blocking `LOW_HP_ON` for `0.59s` when truly OFF
+  - Fixed Death #2 (`line 1076`, `THR_480` at `HP=365 -> prev_hp=123`): split clean single hit (`clean_hit`) from passive Counter Helix bonus (which broke `stay_hp_safe` / `hold_for_hit`), calibrated fallback `atk_pt` (`0.45/aps`), guarded ramp on `src=atk`, and tanks survivable melee hits for clean `POST_HIT`
+
 [v1.3.8]
 ru:
 - Крупный фикс выживаемости в ближнем бою (Axe / 1v5):
