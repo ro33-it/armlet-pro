@@ -518,7 +518,7 @@ local L = loc.Get
 local K = {
 	ORDER_ID = "armlet_pro_toggle",
 	DB_KEY = "armlet_pro",
-	VERSION = "v1.3.9",
+	VERSION = "v1.4.0",
 	UPD_HEAD_API = "https://api.github.com/repos/ro33-it/armlet-pro/git/ref/heads/main",
 	UPD_MIRRORS = {
 		{ name = "GitHub Raw", base = "https://raw.githubusercontent.com/ro33-it/armlet-pro/", bust = true },
@@ -532,17 +532,28 @@ local K = {
 	UPD_CHECK_SEC = 300,
 	CHANGELOG = {
 		ru = {
-			"Точный фикс по двум смертям `HERO DIED!` из `debug.log` (`v1.3.9`):",
-			"1) Пофикшена смерть №1 (`строка 534`, `on=false mod=false dt_reon=0.591`): `watchdog_on` больше не снимает замок из-за устаревшего `has_mod == true` до ответа сервера, игнорирует рассинхрон клиентского `GetToggleState` и при `not has_mod` автоматически повторяет `ON` до 3 раз каждые `rtt+0.06с` + `LOW_HP_ON` больше не блокируется `0.59с` замком при реально выключенном Армлете",
-			"2) Пофикшена смерть №2 (`строка 1076`, `THR_480` на `HP=365 -> prev_hp=123`): убрана накрутка `+124` Counter Helix внутрь разовой тычки `sw.dmg` (из-за которой `stay_hp_safe` становился `false` и отключал `hold_for_hit`), откалиброван `attack_point` (`0.45/aps`), `src=atk` защищает рампу, а при `HP`, переживающем удар, скрипт ждёт тычку и сразу жмёт `POST_HIT`",
+			"Точный математический расчёт рампы и свежего `POST_HIT` (`v1.4.0`, по `debug.log` `1438` и `1851`):",
+			"1) Убраны «просроченные» `POST_HIT`: окно `just_hit` сжато с `0.16s` до `0.065s` — если `hold_for_hit` придержал тогл перед ударом, старый `POST_HIT` больше не выстрелит через `0.10–0.13с` навстречу следующему быстрому удару (`dt_off=0.235` / `prev_hp=112`)",
+			"2) Динамический горизонт расчёта рампы `ramp_check_win` в `H.eval_toggle_safety`: рассчитывается от реального `max_close_hit`, скорости набора `+550/+660 HP` за `0.60s`, пинга (`ping_out`/`ping_in`) и `tick_dt` сервера",
+			"3) Улучшен трекинг ритма мили-ударов (`enemy_rhythm`) в `H.collect_imminent_hits`: даже на 1-кадровой паузе анимации между ударами быстрого врага (`0.37–0.40с`) `atk` удерживает окно по реальному периоду атаки (`1/aps`) и не пускает просроченный сброс",
 		},
 		en = {
-			"Exact fix for both `HERO DIED!` traces in `debug.log` (`v1.3.9`):",
-			"1) Fixed Death #1 (`line 534`, `on=false mod=false dt_reon=0.591`): `watchdog_on` no longer unlocks early on stale `has_mod` before server ack, ignores desynced `GetToggleState`, retries `ON` up to 3x (`rtt+0.06s`) whenever `not has_mod`, and `LOW_HP_ON` is no longer blocked for `0.59s` when Armlet is truly OFF",
-			"2) Fixed Death #2 (`line 1076`, `THR_480` at `HP=365 -> prev_hp=123`): split phantom `+124` Counter Helix out of clean single-hit `sw.dmg` (which broke `stay_hp_safe` / `hold_for_hit`), calibrated fallback `atk_pt` (`0.45/aps`), guarded ramp on `src=atk`, and tanks survivable melee hits for instant `POST_HIT`",
+			"Dynamic ramp-horizon math & fresh `POST_HIT` (`v1.4.0`, from `debug.log` `1438` & `1851`):",
+			"1) Eliminated stale `POST_HIT` toggles: tightened `just_hit` from `0.16s` to `0.065s` so after `hold_for_hit` holds briefly, an old hit no longer fires `0.10–0.13s` late right into the next fast swing (`dt_off=0.235` / `prev_hp=112`)",
+			"2) Dynamic `ramp_check_win` in `H.eval_toggle_safety`: computed from real `max_close_hit`, `+550/+660 HP / 0.60s` ramp slope, live `ping_out`/`ping_in` & server `tick_dt`",
+			"3) Continuous melee rhythm guard (`enemy_rhythm`) in `H.collect_imminent_hits`: holds across brief 1-frame animation gaps between fast `0.37–0.40s` attacks using true `1/aps` period",
 		},
 	},
 	CHANGELOG_HISTORY = {
+		{
+			ver = "v1.3.9",
+			ru = {
+				"Фикс раннего снятия `watchdog_on` по старому `has_mod`, повторы `Watchdog` до 3х раз и выделение чистого удара `clean_hit` без `+124` Helix",
+			},
+			en = {
+				"Fixed `watchdog_on` early unlock on stale `has_mod`, up to 3x `Watchdog` retries & clean single-hit `clean_hit` without `+124` Helix inflation",
+			},
+		},
 		{
 			ver = "v1.3.8",
 			ru = {
@@ -3299,18 +3310,26 @@ function H.collect_imminent_hits(me, now)
 				end
 			end
 		end
-		-- Active melee windup fallback when OnUnitAnimation missed or elapsed between hits (uses calibrated atk_pt & rhythm)
+		-- Active melee windup & rhythm prediction when OnUnitAnimation missed or flickered between backswing and next attack
 		for i = 1, #state.enemy_close do
 			local ce = state.enemy_close[i]
 			if ce and not seen_sw[ce.idx] and ce.unit and Entity.IsAlive(ce.unit) then
 				if (not ce.is_ranged) and ce.dmg > 12 then
 					local rhy = state.enemy_rhythm[ce.idx]
+					local period = 1.0 / math.max(0.25, ce.aps)
+					local base_pt = (rhy and rhy.atk_pt and rhy.atk_pt > 0.06) and rhy.atk_pt or H.clamp(0.45 / math.max(0.4, ce.aps), 0.14, 0.34)
 					local est_pt = nil
 					if NPC.IsAttacking(ce.unit) then
-						est_pt = (rhy and rhy.atk_pt and rhy.atk_pt > 0.06) and rhy.atk_pt or H.clamp(0.45 / math.max(0.4, ce.aps), 0.14, 0.34)
+						est_pt = base_pt
+						if rhy and rhy.next_hit_at then
+							local r_eta = rhy.next_hit_at - now
+							if r_eta > base_pt and r_eta <= math.min(0.44, period * 0.90) then
+								est_pt = r_eta
+							end
+						end
 					elseif ce.attacking and rhy and rhy.next_hit_at then
 						local r_eta = rhy.next_hit_at - now
-						if r_eta >= 0.02 and r_eta <= 0.32 then
+						if r_eta >= 0.015 and r_eta <= math.min(0.45, period) then
 							est_pt = r_eta
 						end
 					end
@@ -3374,7 +3393,10 @@ function H.eval_toggle_safety(hp, hits)
 	local soonest_srv = math.huge
 	local soonest_dmg = 0
 	local can_pre_stun = false
-	local ramp_check_win = t_on_srv + 0.22
+	-- Dynamically calculate exact ramp horizon needed for current enemy burst (+550/+660 HP over 0.60s)
+	local ref_hit = math.max(180, state.max_close_hit or 220)
+	local dyn_ramp_need = ((ref_hit + true_lethal_floor) / bonus_hp) * 0.60 + tick_dt
+	local ramp_check_win = t_on_srv + H.clamp(dyn_ramp_need, 0.24, 0.44)
 
 	for i = 1, #hits do
 		local h = hits[i]
@@ -3569,9 +3591,9 @@ function H.run_armlet_logic(me, armlet, now)
 		if sim.can_pre_stun then
 			if H.start_abuse_toggle(me, armlet, true, now, "PRE_STUN") then return end
 		end
-		-- Hold ONLY when an imminent confirmed hit lands in <=0.11s, staying survives it, and toggling now would die on 1 HP
+		-- Hold when toggling would die at 1 HP or mid-ramp while staying survives; allow ONLY fresh POST_HIT (<=0.065s) right after impact!
 		if not sim.hold_for_hit then
-			local just_hit = (now - state.last_hit_at) <= 0.16
+			local just_hit = (now - state.last_hit_at) <= 0.065
 			local toggle_thr = math.min(thr, 500)
 			local post_cap = is_auto and 500 or toggle_thr
 			local post_hit_thr = is_auto and math.min(math.max(toggle_thr, state.max_close_hit + 55), post_cap, 500) or toggle_thr

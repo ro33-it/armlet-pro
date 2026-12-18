@@ -1,3 +1,15 @@
+[v1.4.0]
+ru:
+- Точный математический расчёт рампы и свежего `POST_HIT` (по `debug.log` `1438` и `1851`):
+  - Убраны «просроченные» `POST_HIT`: окно `just_hit` сжато с `0.16s` до `0.065s` — после задержки `hold_for_hit` старый удар больше не запускает запоздалый `POST_HIT` прямо навстречу следующей быстрой тычке
+  - Динамический горизонт расчёта рампы `ramp_check_win` в `H.eval_toggle_safety`: рассчитывается от реального `max_close_hit`, скорости набора `+550/+660 HP / 0.60s`, пинга и `tick_dt`
+  - Улучшен трекинг ритма мили-ударов (`enemy_rhythm`) в `H.collect_imminent_hits`: удерживает окно даже на 1-кадровой паузе анимации между быстрыми ударами (`0.37–0.40с`)
+en:
+- Dynamic ramp-horizon math & fresh `POST_HIT` (from `debug.log` `1438` & `1851`):
+  - Eliminated stale `POST_HIT`: tightened `just_hit` from `0.16s` to `0.065s` so `hold_for_hit` delays no longer fire old `POST_HIT` toggles right into the next fast swing
+  - Dynamic `ramp_check_win` in `H.eval_toggle_safety`: computed from real `max_close_hit`, `+550/+660 HP / 0.60s` ramp slope, live `ping_out`/`ping_in` & `tick_dt`
+  - Continuous `enemy_rhythm` guard in `H.collect_imminent_hits`: holds across brief 1-frame animation gaps between fast `0.37–0.40s` attacks using true `1/aps` period
+
 [v1.3.9]
 ru:
 - Точный фикс по двум смертям `HERO DIED!` из `debug.log`:
