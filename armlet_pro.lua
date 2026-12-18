@@ -1,4 +1,4 @@
--- Armlet Pro v1.0.9 for Umbrella API v2.0
+-- Armlet Pro v1.1.0 for Umbrella API v2.0
 -- Menu path: Miscellaneous -> In Game -> Armlet Pro
 -- Frame-0 Pipelined Armlet Abuse, True Auto vs Manual HP Threshold (1v1-5v1),
 -- Heal & Shield Abuse Bridging, Pre-Illusion Armlet Enable, Blade Mail Cancel, Big Center Conflict Warning & Fixed HUD
@@ -339,7 +339,7 @@ local loc = qLocalization.new({
 		arp_upd_m_ask = "Ask me",
 		arp_upd_m_auto = "Auto",
 		arp_upd_m_off = "Off",
-		arp_upd_status_lbl = "v1.0.9",
+		arp_upd_status_lbl = "v1.1.0",
 		arp_upd_check = "Check / Update",
 		arp_upd_check_tip = "Check GitHub for a newer version and open the update card if available.",
 		arp_upd_changelog = "What's New",
@@ -459,7 +459,7 @@ local loc = qLocalization.new({
 		arp_upd_m_ask = "Спрашивать",
 		arp_upd_m_auto = "Авто",
 		arp_upd_m_off = "Выкл",
-		arp_upd_status_lbl = "v1.0.9",
+		arp_upd_status_lbl = "v1.1.0",
 		arp_upd_check = "Проверить / Обновить",
 		arp_upd_check_tip = "Проверить новую версию на GitHub и открыть карточку обновления.",
 		arp_upd_changelog = "Что нового",
@@ -518,7 +518,7 @@ local L = loc.Get
 local K = {
 	ORDER_ID = "armlet_pro_toggle",
 	DB_KEY = "armlet_pro",
-	VERSION = "v1.0.9",
+	VERSION = "v1.1.0",
 	UPD_HEAD_API = "https://api.github.com/repos/ro33-it/armlet-pro/git/ref/heads/main",
 	UPD_MIRRORS = {
 		{ name = "GitHub Raw", base = "https://raw.githubusercontent.com/ro33-it/armlet-pro/", bust = true },
@@ -532,19 +532,30 @@ local K = {
 	UPD_CHECK_SEC = 300,
 	CHANGELOG = {
 		ru = {
-			"Мгновенный безотказный абуз как в стандартном Armlet Abuse + полная математика:",
-			"1) Добавлен `OnModifierDestroy`: включает Армлет обратно в 0.0мс секунду в секунду со снятием баффа `Unholy Strength`",
-			"2) Исправлена коллизия 35мс (когда ВЫКЛ и ВКЛ попадали в один тик сервера и герой зависал на 1 HP на 200мс): безопасный интервал `55мс` при высоком пинге / мгновенное подтверждение при обычном + быстрый watchdog `85мс`",
-			"3) Убрана блокировка сброса из-за мили-замахов в `is_safe_toggle_window`: при `HP <= порога` и `КД = 0` Армлет теперь сбрасывается ВСЕГДА мгновенно без промедлений!",
+			"Интегрированы все лучшие расчётные механизмы из Armlet Threshold:",
+			"1) `hold_mult` (удержание худшего множителя брони/резиста на 1.5с при спадании баффов и дебаффах) + проверка неуязвимости, Ghost/Ethereal (`ATTACK_IMMUNE` -> физ. урон = 0) и `MAGIC_IMMUNE`",
+			"2) Проверка `PASSIVES_DISABLED` (Silver Edge отключает пассивные криты), ульты Lycan (`Shapeshift`) и талантов на крит + фильтр долгих затяжных скиллов (`NUKE_SKIP`)",
+			"3) Умный фильтр вышек `tower_busy` через `Towers.InRadius` (вышка, бьющая крипов, не завышает порог впустую) + полный список иллюзий (`Spectre Haunt`, `Grimstroke`, `Morphling`, `Hoodwink Decoy`, `Dark Seer`)",
+			"4) Точный расчёт шанса выжить по сигмоиде (`CURVE = 11`) + сглаженный пинг `GetAvgLatency` и округление порога шагом 10 HP",
 		},
 		en = {
-			"Rock-solid zero-drop abusing like built-in Armlet Abuse + full math:",
-			"1) Added `OnModifierDestroy`: immediately sends `ON` the exact millisecond `Unholy Strength` leaves",
-			"2) Fixed 35ms same-tick collision that dropped `RE-ON` and left you stuck at 1 HP for 200ms: safe `55ms` high-ping pipeline / instant ack + fast `85ms` watchdog",
-			"3) Removed melee-swing toggle block in `is_safe_toggle_window`: whenever `HP <= threshold` and `CD == 0`, Armlet now resets IMMEDIATELY!",
+			"Integrated best calculation & survivability mechanics from Armlet Threshold:",
+			"1) 1.5s worst-case resistance hold (`hold_mult`) + Ghost/Ethereal (`ATTACK_IMMUNE`), `MAGIC_IMMUNE` & `INVULNERABLE` checks",
+			"2) Break check (`PASSIVES_DISABLED` disables passive crits), active Lycan `Shapeshift` crit detection, crit talents & `NUKE_SKIP` filter",
+			"3) `tower_busy` check via `Towers.InRadius` (idle towers hitting creeps won't inflate threshold) + complete `ILLUSIONS` table",
+			"4) Smooth `GetAvgLatency`, step-10 threshold rounding & exact sigmoid `Survival Chance %` (`CURVE = 11`)",
 		},
 	},
 	CHANGELOG_HISTORY = {
+		{
+			ver = "v1.1.0",
+			ru = {
+				"Портированы лучшие механизмы Armlet Threshold: 1.5s hold_mult, проверка Break/Ghost/Shapeshift/талантов, tower_busy, полные иллюзии и сигмоидный расчёт шанса выжить",
+			},
+			en = {
+				"Ported Armlet Threshold mechanics: 1.5s hold_mult, Break/Ghost/Shapeshift/talent checks, tower_busy, full illusions & sigmoid survival chance",
+			},
+		},
 		{
 			ver = "v1.0.9",
 			ru = {
@@ -743,6 +754,19 @@ local K = {
 		brewmaster_drunken_brawler = "crit_multiplier",
 		giant_wolf_critical_strike = "crit_mult",
 		alpha_wolf_critical_strike = "crit_mult",
+		special_bonus_20_crit_2 = "crit_multiplier",
+		special_bonus_24_crit_2 = "crit_multiplier",
+		special_bonus_30_crit_2 = "crit_multiplier",
+		special_bonus_20_crit_15 = "crit_multiplier",
+		special_bonus_50_crit_40 = "crit_multiplier",
+	},
+	NUKE_SKIP = {
+		skywrath_mage_mystic_flare = true,
+		hoodwink_sharpshooter = true,
+		batrider_flaming_lasso = true,
+		keeper_of_the_light_illuminate = true,
+		gyrocopter_call_down = true,
+		techies_land_mines = true,
 	},
 	CRIT_ITEMS = {
 		item_greater_crit = "crit_multiplier",
@@ -765,8 +789,16 @@ local K = {
 		terrorblade_conjure_image = { key = "illusion_outgoing_damage" },
 		terrorblade_reflection = { key = "illusion_outgoing_damage" },
 		shadow_demon_disruption = { key = "illusion_outgoing_damage" },
+		shadow_demon_soul_catcher = { key = "illusion_outgoing_damage" },
+		shadow_demon_shadow_servant = { key = "illusion_outgoing_damage" },
+		spectre_haunt = { key = "illusion_damage_outgoing" },
 		phantom_lancer_juxtapose = { key = "illusion_damage_out_pct" },
+		phantom_lancer_spirit_lance = { key = "illusion_damage_out_pct" },
 		phantom_lancer_doppelwalk = { key = "illusion_2_damage_out_pct" },
+		morphling_hybrid = { key = "illusion_damage_out_pct" },
+		dark_seer_wall_of_replica = { key = "replica_damage_outgoing" },
+		grimstroke_dark_portrait = { key = "images_do_damage_percent", abs = true },
+		hoodwink_decoy = { key = "images_do_damage_percent", abs = true },
 	},
 	HEAL_ITEMS = {
 		{ id = "greaves", menu = "Guardian Greaves", item = "item_guardian_greaves", target = "none", icon = "panorama/images/items/guardian_greaves_png.vtex_c", req_charges = false },
@@ -1168,6 +1200,7 @@ local state = {
 	dyn_thr = 220,
 	protect_thr = 320,
 	max_close_hit = 0,
+	hold_res = {},
 	peak_thr = 220,
 	peak_protect = 320,
 	peak_thr_at = 0,
@@ -1728,15 +1761,27 @@ function H.scan_threats(me, now, force_scan)
 
 	local scan_r = 1150
 	local ping = H.ping()
-	local ping_out = (NetChannel and NetChannel.GetLatency and NetChannel.GetLatency(Enum.Flow.FLOW_OUTGOING)) or (ping * 0.5)
-	local ping_in = (NetChannel and NetChannel.GetLatency and NetChannel.GetLatency(Enum.Flow.FLOW_INCOMING)) or (ping * 0.5)
-	local frame_dt = (GlobalVars and GlobalVars.GetAbsFrameTime and GlobalVars.GetAbsFrameTime()) or 0.016
+	local ping_out = (NetChannel and NetChannel.GetAvgLatency and NetChannel.GetAvgLatency(Enum.Flow.FLOW_OUTGOING)) or (ping * 0.5)
+	local ping_in = (NetChannel and NetChannel.GetAvgLatency and NetChannel.GetAvgLatency(Enum.Flow.FLOW_INCOMING)) or (ping * 0.5)
+	local frame_dt = math.min(0.2, (GlobalVars and GlobalVars.GetAbsFrameTime and GlobalVars.GetAbsFrameTime()) or 0.016)
 	local tick_dt = (GlobalVars and GlobalVars.GetIntervalPerTick and GlobalVars.GetIntervalPerTick()) or K.TICK_SEC
 	local toggle_win = H.clamp(tick_dt + frame_dt + (ui.pipeline:Get() and (0.5 * ping_out + 0.015) or (ping_out + ping_in)), 0.04, 0.45)
 	local recover_win = K.ABUSE_RECOVER + ping_in + toggle_win
 
-	local arm_m = H.armor_mult(me)
-	local mag_m = H.magic_mult(me)
+	local function hold_res(kind, mult)
+		local prev = state.hold_res[kind]
+		if not prev or mult >= prev.v or (now - prev.t) > 1.5 or now < prev.t then
+			state.hold_res[kind] = { v = mult, t = now }
+			return mult
+		end
+		return prev.v
+	end
+	local arm_m = hold_res("phys", H.armor_mult(me))
+	local mag_m = hold_res("magic", H.magic_mult(me))
+	local pure_m = 1.0
+	if NPC.HasState(me, Enum.ModifierState.MODIFIER_STATE_MAGIC_IMMUNE) then mag_m = math.min(mag_m, 0.45) end
+	if NPC.HasState(me, Enum.ModifierState.MODIFIER_STATE_ATTACK_IMMUNE) then arm_m = 0 end
+	if NPC.HasState(me, Enum.ModifierState.MODIFIER_STATE_INVULNERABLE) then arm_m, mag_m, pure_m = 0, 0, 0 end
 	local my_hull = (NPC.GetHullRadius and NPC.GetHullRadius(me)) or 24
 	local blk = H.get_damage_block(me)
 	local shield_absorb = H.get_shield_absorb(me)
@@ -1788,13 +1833,13 @@ function H.scan_threats(me, now, force_scan)
 		local dmg_t = Ability.GetDamageType and Ability.GetDamageType(ab)
 		if Enum and Enum.DamageTypes then
 			if dmg_t == Enum.DamageTypes.DAMAGE_TYPE_PURE then
-				return raw_s
+				return raw_s * pure_m
 			elseif dmg_t == Enum.DamageTypes.DAMAGE_TYPE_PHYSICAL then
 				return raw_s * arm_m
 			end
 		end
 		local dc = K.DANGEROUS_CASTS[an]
-		if dc and dc.kind == "pure" then return raw_s end
+		if dc and dc.kind == "pure" then return raw_s * pure_m end
 		if dc and dc.kind == "phys" then return raw_s * arm_m end
 		return raw_s * mag_m
 	end
@@ -1843,7 +1888,7 @@ function H.scan_threats(me, now, force_scan)
 										if idef then
 											local ik = idef.key or (NPC.IsRanged(u) and idef.ranged or idef.melee)
 											local ipct = Ability.GetLevelSpecialValueFor(iab, ik) or -58
-											illu_mult = math.max(0.10, (100 + ipct) / 100.0)
+											illu_mult = math.max(0.08, idef.abs and (ipct / 100.0) or ((100 + ipct) / 100.0))
 											break
 										end
 									end
@@ -1859,6 +1904,7 @@ function H.scan_threats(me, now, force_scan)
 							if is_hero and not is_illu then
 								s_amp = H.spell_amp(u)
 								if not disarmed then
+									local passives_off = NPC.HasState(u, Enum.ModifierState.MODIFIER_STATE_PASSIVES_DISABLED)
 									local max_crit_mult = 1.0
 									local extra_flat = 0
 									local proc_magic, proc_phys, proc_pure = 0, 0, 0
@@ -1868,9 +1914,17 @@ function H.scan_threats(me, now, force_scan)
 											local an = Ability.GetName(ab)
 											if an then
 												local ck = K.CRIT_ABILITIES[an]
-												if ck and Ability.GetCooldown(ab) <= 0.4 then
+												if ck and not passives_off and Ability.GetCooldown(ab) <= 0.4 then
 													local cm = (Ability.GetLevelSpecialValueFor(ab, ck) or 100) / 100.0
 													if cm > max_crit_mult then max_crit_mult = cm end
+												end
+												if an == "lycan_shapeshift" then
+													local since_u = Ability.SecondsSinceLastUse and Ability.SecondsSinceLastUse(ab) or -1
+													local dur = Ability.GetLevelSpecialValueFor(ab, "duration") or 0
+													if since_u >= 0 and since_u < dur then
+														local cm = (Ability.GetLevelSpecialValueFor(ab, "crit_multiplier") or 100) / 100.0
+														if cm > max_crit_mult then max_crit_mult = cm end
+													end
 												end
 												local ank = K.ATTACK_NUKES[an]
 												if ank and Ability.GetCooldown(ab) <= 0.4 then
@@ -1960,7 +2014,7 @@ function H.scan_threats(me, now, force_scan)
 										if ab and Ability.GetLevel(ab) > 0 and Ability.GetCooldown(ab) <= 0.45
 											and (not Ability.IsOwnersManaEnough or Ability.IsOwnersManaEnough(ab)) then
 											local an = Ability.GetName(ab)
-											if an then
+											if an and not K.NUKE_SKIP[an] then
 												if an == "axe_culling_blade" and ui.anti_axe:Get() then
 													local lvl = H.clamp(Ability.GetLevel(ab), 1, 3)
 													local dunk = Ability.GetLevelSpecialValueFor(ab, "damage") or K.AXE_DUNK_THR[lvl] or 350
@@ -2086,26 +2140,42 @@ function H.scan_threats(me, now, force_scan)
 		end
 	end
 
-	-- 2. Scan enemy Towers specifically if missed
-	if NPCs and type(NPCs.InRadius) == "function" then
-		local npcs = NPCs.InRadius(mp, 920, Entity.GetTeamNum(me), Enum.TeamType.TEAM_ENEMY)
-		if npcs then
-			for i = 1, #npcs do
-				local n = npcs[i]
-				if n and Entity.IsAlive(n) and NPC.IsTower(n) then
-					local idx = Entity.GetIndex(n)
-					local d = H.dist2d(mp, Entity.GetAbsOrigin(n))
-					if d <= 880 then
-						enemy_near = true
-						safe_for_off = false
-						if not seen_idx[idx] then
-							seen_idx[idx] = true
-							local t_dmg = math.max(0, ((NPC.GetTrueMaximumDamage and NPC.GetTrueMaximumDamage(n)) or 115) * arm_m - blk * 0.5)
-							total_burst = total_burst + t_dmg
-							if t_dmg > max_close_hit then max_close_hit = t_dmg end
-							if t_dmg > max_single then max_single = t_dmg end
-							threats[#threats + 1] = { name = "Tower", dmg = math.floor(t_dmg + 0.5), active = NPC.IsAttacking(n) }
-						end
+	-- 2. Smart enemy Towers scan using Towers.InRadius & tower_busy check!
+	local function is_tower_busy(t_ent)
+		if NPC.IsAttacking(t_ent) and H.is_facing_pos(t_ent, mp, 0.55) then return false end
+		local t_rng = (NPC.GetAttackRange(t_ent) or 700) + (NPC.GetAttackRangeBonus(t_ent) or 0) + (NPC.GetHullRadius(t_ent) or 80)
+		local around = Entity.GetUnitsInRadius and Entity.GetUnitsInRadius(t_ent, t_rng, Enum.TeamType.TEAM_ENEMY) or nil
+		if around then
+			for ai = 1, #around do
+				local au = around[ai]
+				if au and Entity.IsAlive(au) and NPC.IsCreep(au) and not NPC.IsHero(au) then
+					return true
+				end
+			end
+		end
+		return false
+	end
+	local towers_list = (Towers and type(Towers.InRadius) == "function")
+		and Towers.InRadius(mp, 920, Entity.GetTeamNum(me), Enum.TeamType.TEAM_ENEMY)
+		or (NPCs and type(NPCs.InRadius) == "function" and NPCs.InRadius(mp, 920, Entity.GetTeamNum(me), Enum.TeamType.TEAM_ENEMY))
+	if towers_list then
+		for i = 1, #towers_list do
+			local n = towers_list[i]
+			if n and Entity.IsAlive(n) and NPC.IsTower(n) then
+				local idx = Entity.GetIndex(n)
+				local t_hull = (NPC.GetHullRadius and NPC.GetHullRadius(n)) or 80
+				local t_reach = (NPC.GetAttackRange(n) or 700) + (NPC.GetAttackRangeBonus(n) or 0) + t_hull + my_hull + 100
+				local d = H.dist2d(mp, Entity.GetAbsOrigin(n))
+				if d <= t_reach and not is_tower_busy(n) then
+					enemy_near = true
+					safe_for_off = false
+					if not seen_idx[idx] then
+						seen_idx[idx] = true
+						local t_dmg = math.max(0, ((NPC.GetTrueMaximumDamage and NPC.GetTrueMaximumDamage(n)) or 115) * arm_m - blk * 0.5)
+						total_burst = total_burst + t_dmg
+						if t_dmg > max_close_hit then max_close_hit = t_dmg end
+						if t_dmg > max_single then max_single = t_dmg end
+						threats[#threats + 1] = { name = "Tower", dmg = math.floor(t_dmg + 0.5), active = NPC.IsAttacking(n) }
 					end
 				end
 			end
@@ -2132,18 +2202,19 @@ function H.scan_threats(me, now, force_scan)
 	local raw_protect
 
 	if ui.auto_thr:Get() then
-		local auto_floor = is_huskar and 120 or 160
-		local auto_cap = is_huskar and 485 or 515
+		local auto_floor = is_huskar and 140 or 200
+		local auto_cap = is_huskar and 485 or 510
 		local dot_pad = state.dot_active and (25 * state.dot_count) or 0
-		local m_pad = math.floor(45 + 220 * (ping_out + ping_in) + dot_pad + 0.5)
+		local m_pad = math.floor(50 + 220 * (ping_out + ping_in) + dot_pad + 0.5)
 		local single_max = math.max(max_close_hit, melee_incoming_dmg)
-		local toggle_calc = math.floor(math.max(
+		local raw_calc = math.max(
 			auto_floor,
 			single_max * 1.15 + m_pad,
 			140 + 0.65 * immediate_burst
-		) + 0.5)
+		)
+		local toggle_calc = math.ceil(raw_calc / 10) * 10
 		if axe_floor > 0 then
-			toggle_calc = math.max(toggle_calc, math.floor(axe_floor))
+			toggle_calc = math.max(toggle_calc, math.ceil(axe_floor / 10) * 10)
 			auto_cap = math.max(auto_cap, 520)
 		end
 		raw_thr = H.clamp(toggle_calc, auto_floor, auto_cap)
@@ -2182,26 +2253,21 @@ function H.scan_threats(me, now, force_scan)
 		state.protect_thr = state.peak_protect
 	end
 
-	-- 5. Compute Survival Chance %
+	-- 5. Compute Sigmoid Survival Chance % (matched to Armlet Threshold CURVE = 11!)
 	if state.ice_blast_active then
 		state.survival_pct = 5
+	elseif max_close_hit >= state.dyn_thr and state.dyn_thr < 500 then
+		state.survival_pct = 1
+	elseif #threats == 0 and (not state.dot_active) then
+		state.survival_pct = 99
 	else
-		local risk = 0
-		if state.dot_active then
-			risk = risk + (state.dot_fastest_iv <= 0.25 and 40 or (state.dot_fastest_iv <= 0.55 and 20 or 10))
-			risk = risk + math.max(0, state.dot_count - 1) * 8
+		local ratio = math.max(total_burst, state.dot_active and (140 + state.dot_count * 70) or 0) / math.max(1, state.dyn_thr)
+		local base_c = 100 / (1 + math.exp(11 * (ratio - 1)))
+		local lat_pen = H.clamp(1.0 - math.max(0, (toggle_win - 0.12) * 1.2), 0.30, 1.0)
+		if state.dot_active and state.dot_fastest_iv <= 0.25 then
+			lat_pen = lat_pen * 0.68
 		end
-		risk = risk + math.max(0, (ping - 0.04) * 165)
-		if total_burst > 480 then
-			risk = risk + math.min(38, (total_burst - 480) * 0.065)
-		end
-		if hero_cnt >= 3 then
-			risk = risk + (hero_cnt - 2) * 7
-		end
-		if not ui.pipeline:Get() then
-			risk = risk + math.floor(ping * 120)
-		end
-		state.survival_pct = H.clamp(math.floor(99 - risk), 10, 99)
+		state.survival_pct = H.clamp(math.floor(base_c * lat_pen + 0.5), 1, 99)
 	end
 
 	state.last_enemy_near = enemy_near

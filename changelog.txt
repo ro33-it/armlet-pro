@@ -1,3 +1,17 @@
+[v1.1.0]
+ru:
+- Перенесены ключевые улучшения из Armlet Threshold:
+  - `hold_mult` (удержание худшего множителя брони/маг.резиста на 1.5с при дебаффах/окончании баффов) + проверка `ATTACK_IMMUNE` (Ghost/Ethereal), `MAGIC_IMMUNE` и `INVULNERABLE`
+  - Проверка `PASSIVES_DISABLED` (Break отключает пассивные криты), ульты Lycan (`Shapeshift`), талантов на крит и `NUKE_SKIP`
+  - Умная проверка вышек `is_tower_busy` через `Towers.InRadius` + расширенная таблица иллюзий (`Spectre Haunt`, `Grimstroke`, `Hoodwink`, `Morphling`, `Dark Seer`)
+  - Сглаженный `GetAvgLatency`, округление порога шагом 10 HP и сигмоидный расчёт шанса выжить (`CURVE = 11`)
+en:
+- Ported key improvements from Armlet Threshold:
+  - 1.5s worst-case resistance hold (`hold_mult`) + `ATTACK_IMMUNE` (Ghost/Ethereal), `MAGIC_IMMUNE` & `INVULNERABLE` awareness
+  - `PASSIVES_DISABLED` (Break disables passive crits), active Lycan `Shapeshift` crit detection, crit talents & `NUKE_SKIP`
+  - Smart `is_tower_busy` filter via `Towers.InRadius` + expanded `ILLUSIONS` table
+  - Smooth `GetAvgLatency`, step-10 threshold rounding & exact sigmoid survival chance (`CURVE = 11`)
+
 [v1.0.9]
 ru:
 - Мгновенный безотказный абуз как в стандартном Armlet Abuse + полная математика статов:

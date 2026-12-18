@@ -2,7 +2,7 @@
 
 Автономный продвинутый скрипт для **идеального абуза Armlet of Mordiggian** в Dota 2 (Umbrella API v2.0) с живым автообновлением через GitHub.
 
-Репозиторий: `https://github.com/ro33-it/armlet-pro` · Текущая версия: **`v1.0.9`**
+Репозиторий: `https://github.com/ro33-it/armlet-pro` · Текущая версия: **`v1.1.0`**
 
 ---
 
