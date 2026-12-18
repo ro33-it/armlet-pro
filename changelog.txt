@@ -1,3 +1,15 @@
+[v1.3.4]
+ru:
+- Критический фикс по второму `debug.log` (случаи `#13`, `#23` и качели `Auto-OFF`):
+  - Убран преждевременный анлок замка `watchdog_on` / `auto_on_wait` через `GetToggleState` за `55 мс` (теперь только по реальному модификатору `MOD_ARMLET_SET` от сервера или КД `cd > 0.04`)
+  - Добавлена жёсткая защита `on_echo_lock` (`max(0.28s, rtt + 0.18s)`), запрещающая `LOW_HP_ON` / `PROJ_ON` / `Auto-ON` перещёлкивать только что отправленный `RE-ON` на `HP=1..16` обратно в `OFF`
+  - Устранены качели `Auto-OFF <-> LOW_HP_ON`: падение HP от `Auto-OFF` больше не записывается в `last_damage_at`, а `Auto-OFF` пропускается если без Армлета остаётся `<= 150 HP`
+en:
+- Critical fix from second live `debug.log`:
+  - Removed early `55ms` `GetToggleState` unlock in `watchdog_on` / `auto_on_wait` (now unlocks strictly on real server modifier `MOD_ARMLET_SET` or `cd > 0.04`)
+  - Added strict `on_echo_lock` (`max(0.28s, rtt + 0.18s)`) blocking `LOW_HP_ON` / `PROJ_ON` / `Auto-ON` from flipping a fresh `RE-ON` back into `OFF` at `HP=1..16`
+  - Fixed `Auto-OFF <-> LOW_HP_ON` ping-pong: `Auto-OFF` drop no longer triggers `last_damage_at` and skips when post-off HP would fall `<= 150`
+
 [v1.3.3]
 ru:
 - Критический фикс по разбору `debug.log` (после просмотра реальных таймингов боя):

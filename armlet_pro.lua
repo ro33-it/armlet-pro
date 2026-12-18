@@ -518,7 +518,7 @@ local L = loc.Get
 local K = {
 	ORDER_ID = "armlet_pro_toggle",
 	DB_KEY = "armlet_pro",
-	VERSION = "v1.3.3",
+	VERSION = "v1.3.4",
 	UPD_HEAD_API = "https://api.github.com/repos/ro33-it/armlet-pro/git/ref/heads/main",
 	UPD_MIRRORS = {
 		{ name = "GitHub Raw", base = "https://raw.githubusercontent.com/ro33-it/armlet-pro/", bust = true },
@@ -532,19 +532,28 @@ local K = {
 	UPD_CHECK_SEC = 300,
 	CHANGELOG = {
 		ru = {
-			"Критический фикс по разбору реального `debug.log` (`v1.3.3`):",
-			"1) Устранено 7-кратное зацикливание сброса за 0.69с (`HP=29..62`): после `RE-ON` добавлен строгий `recover_until_clk = clk + 0.59s` (время полного набора `+550/+660 HP` в Dota 2), потому что в логе `Ability.GetCooldown` разрешал повторный `OFF` уже через `42 мс` и прерывал набор HP в зародыше",
-			"2) При этом `Auto-ON`, `LOW_HP_ON` и ручное включение НЕ ставят `recover_until_clk` — первый абуз после входа в бой срабатывает мгновенно",
-			"3) Устранены ложные срабатывания `Watchdog #0 / #1 / #4` (`recovered stuck-OFF -> ON!` через `85–220 мс`), которые отправляли слепой `CAST_TOGGLE` и сами выключали только что включённый Армлет: добавлен режим `auto_on_wait` без повторного `TOGGLE` для Auto-ON/Pre-Enable, а `watchdog_on` ждёт `>= 0.28s` и бьёт максимум 1 раз на попытку с проверкой `GetToggleState`",
+			"Критический фикс по второму `debug.log` (`v1.3.4`):",
+			"1) Устранено ложное срабатывание `LOW_HP_ON` на `HP=1..16` через `51–67 мс` после `RE-ON` (пример в логе `#13` и `#23`): замок `watchdog_on` / `auto_on_wait` больше НЕ снимается раньше времени по клиентскому `GetToggleState` за `55 мс` — только по реальному модификатору `MOD_ARMLET_SET` (`has_mod` / `OnModifierCreate`) или `cd > 0.04`",
+			"2) Дополнительно запрещён любой `ON`-триггер (`LOW_HP_ON` / `PROJ_ON` / `Auto-ON`) в первые `max(0.28s, rtt + 0.18s)` после отправки `RE-ON`, чтобы он гарантированно не перещёлкивал свой же `RE-ON` обратно в `OFF`",
+			"3) Устранены качели `Auto-OFF <-> LOW_HP_ON` (`1087.033 -> 1087.115`): падение `-550 HP` от `Auto-OFF` больше не записывается в `last_damage_at`, а `Auto-OFF` не выключает Армлет если без него остаётся меньше `150 HP`",
 		},
 		en = {
-			"Critical fix from live `debug.log` analysis (`v1.3.3`):",
-			"1) Eliminated 7x/0.69s toggle-reset loop (`HP=29..62`): enforces `recover_until_clk = clk + 0.59s` strictly after `RE-ON` (full `+550/+660 HP` ramp time in Dota 2) after `debug.log` showed `Ability.GetCooldown` allowing a new `OFF` just `42ms` after `RE-ON`",
-			"2) `Auto-ON`, `LOW_HP_ON` & manual enable do NOT set `recover_until_clk`, keeping first-hit combat reaction instant",
-			"3) Eliminated blind `Watchdog` double-`TOGGLE` flips (`Auto-ON #0`, `#1`, `#4` firing after `85ms`): split `auto_on_wait` (never blind-toggles) from `watchdog_on` (`>= 0.28s` wait, max 1 retry per `attempt`, `GetToggleState ~= true` guard)",
+			"Critical fix from second live `debug.log` (`v1.3.4`):",
+			"1) Fixed `LOW_HP_ON` firing at `HP=1..16` just `51–67ms` after `RE-ON` (cases `#13` & `#23` in log): `watchdog_on` / `auto_on_wait` no longer unlock early from client `GetToggleState` at `55ms` — strictly unlocked by real server modifier `has_mod` / `OnModifierCreate` or `cd > 0.04`",
+			"2) Added strict `max(0.28s, rtt + 0.18s)` post-`RE-ON` guard blocking `LOW_HP_ON` / `PROJ_ON` / `Auto-ON` from double-toggling `RE-ON` back to `OFF`",
+			"3) Fixed `Auto-OFF <-> LOW_HP_ON` ping-pong (`1087.033 -> 1087.115`): `Auto-OFF` `-550 HP` drop no longer flags `last_damage_at`, and `Auto-OFF` skips when post-off HP would fall `<= 150`",
 		},
 	},
 	CHANGELOG_HISTORY = {
+		{
+			ver = "v1.3.3",
+			ru = {
+				"Устранён 7-кратный сброс за 0.69с через `recover_until_clk = clk + 0.59s` и разделён `auto_on_wait` / `watchdog_on`",
+			},
+			en = {
+				"Eliminated 7x/0.69s toggle loop via `recover_until_clk = clk + 0.59s` and split `auto_on_wait` / `watchdog_on`",
+			},
+		},
 		{
 			ver = "v1.3.2",
 			ru = {
@@ -1263,6 +1272,8 @@ local state = {
 	re_on_sent_attempt = 0,
 	watchdog_retried_attempt = 0,
 	recover_until_clk = 0,
+	auto_off_at = 0,
+	auto_off_clk = 0,
 	last_fast_clk = 0,
 	dbg_gate_at = {},
 	toggle_off_at = 0,
@@ -2229,13 +2240,15 @@ end
 -- ============================================================================
 function H.update_dots_and_hp(me, now, is_on)
 	local hp = Entity.GetHealth(me) or 0
-	local armlet_just_off = (state.was_armlet_on and not is_on) or ((now - (state.toggle_off_at or -99)) <= 0.16)
+	local armlet_just_off = (state.was_armlet_on and not is_on)
+		or ((now - (state.toggle_off_at or -99)) <= 0.25)
+		or ((now - (state.auto_off_at or -99)) <= 0.45)
 	local in_fsm = state.toggle_fsm ~= nil
 	state.was_armlet_on = is_on == true
 	if state.last_hp ~= nil then
 		local delta = state.last_hp - hp
-		-- Ignore our own Armlet/Sabatons OFF (-550 / -660 HP) & active toggle transitions so POST_HIT never false-triggers!
-		if delta >= 4 and (not in_fsm) and not (armlet_just_off and delta >= 220) then
+		-- Ignore our own Armlet/Sabatons OFF (-550 / -660 HP) & Auto-OFF drops so POST_HIT / last_damage_at never false-triggers!
+		if delta >= 4 and (not in_fsm) and not (armlet_just_off and delta >= 180) then
 			if state.dot_active and delta <= 125 then
 				local gap = now - state.last_dot_tick_at
 				state.last_dot_tick_dmg = delta
@@ -3091,8 +3104,8 @@ function H.tick_toggle_fsm(me, armlet, is_on, now)
 	elseif state.toggle_fsm == "auto_on_wait" then
 		local cd = Ability.GetCooldown(armlet) or 0
 		local has_mod = H.has_armlet_mod(me)
-		local since_on = clk - (state.toggle_on_clk or 0)
-		if (has_mod or is_on) and (cd > 0.04 or since_on >= math.min(0.055, fdt * 2 + 0.015)) then
+		-- Unlock strictly on REAL server modifier or real cooldown start (never client GetToggleState predict at 55ms!)
+		if has_mod or cd > 0.04 then
 			state.toggle_fsm = nil
 			return false
 		end
@@ -3105,9 +3118,8 @@ function H.tick_toggle_fsm(me, armlet, is_on, now)
 		local cd = Ability.GetCooldown(armlet) or 0
 		local has_mod = H.has_armlet_mod(me)
 		local tog_state = (Ability and type(Ability.GetToggleState) == "function") and (Ability.GetToggleState(armlet) == true) or false
-		local since_on = clk - (state.toggle_on_clk or 0)
-		-- Unlock immediately when real modifier/state confirms ON (or cooldown started), never stall needlessly!
-		if (has_mod or is_on or tog_state) and (cd > 0.04 or since_on >= math.min(0.055, fdt * 2 + 0.015)) then
+		-- Unlock strictly on REAL server modifier (`has_mod`) or real cooldown (`cd > 0.04`), NEVER client predict at 55ms!
+		if has_mod or cd > 0.04 then
 			state.toggle_fsm = nil
 			return false
 		end
@@ -3428,15 +3440,18 @@ function H.run_armlet_logic(me, armlet, now)
 
 	-- 3. Fearless 1-Tick Pipelined Armlet Execution (never stalls in melee!)
 	local fdt = H.frame_dt()
+	local clk_now = os.clock()
 	local lead = (ui.pipeline:Get() and (0.14 + rtt * 0.5 + fdt * 1.5) or (0.14 + rtt + fdt * 1.5)) + H.ping_in()
 	local fatal_floor = math.max(45, state.axe_dunk_floor)
+	local on_echo_lock = (clk_now - (state.toggle_on_clk or 0)) < math.max(0.28, rtt + 0.18)
+	local auto_off_lock = (clk_now - (state.auto_off_clk or 0)) < 0.45
 	if not is_on then
-		if ui.proj_sync:Get() and any_proj and total_soon_dmg > 0 then
+		if (not on_echo_lock) and ui.proj_sync:Get() and any_proj and total_soon_dmg > 0 then
 			if proj_eta <= (lead + 0.28) and (hp - total_soon_dmg) <= p_thr then
 				if H.start_abuse_toggle(me, armlet, false, now, "PROJ_ON") then return end
 			end
 		end
-		if in_abuse_threat and hp <= p_thr and H.start_abuse_toggle(me, armlet, false, now, "LOW_HP_ON") then
+		if (not on_echo_lock) and (not auto_off_lock) and in_abuse_threat and hp <= p_thr and H.start_abuse_toggle(me, armlet, false, now, "LOW_HP_ON") then
 			return
 		end
 	elseif in_abuse_threat and cd <= 0.005 and os.clock() >= (state.recover_until_clk or 0) then
@@ -3478,8 +3493,7 @@ function H.run_armlet_logic(me, armlet, now)
 	end
 
 	-- 5. Smart Combat Auto-ON (attack orders, attack animations & live swinging at Heroes / Roshan / Towers)
-	local clk_now = os.clock()
-	if (not is_on) and state.toggle_fsm == nil and (ui.auto_on_atk:Get() or ui.auto_on_obj:Get()) and (clk_now - state.last_order_clk) >= (ping + 0.12) then
+	if (not is_on) and (not on_echo_lock) and state.toggle_fsm == nil and (ui.auto_on_atk:Get() or ui.auto_on_obj:Get()) and (clk_now - state.last_order_clk) >= (ping + 0.12) then
 		local want_on = false
 		local atk_r = (NPC.GetAttackRange(me) or 150) + (NPC.GetAttackRangeBonus(me) or 0) + 170
 		local mp = Entity.GetAbsOrigin(me)
@@ -3539,11 +3553,14 @@ function H.run_armlet_logic(me, armlet, now)
 		local max_pct = ui.auto_off_hp:Get() or 85
 		local cur_pct = (hp / math.max(1, max_hp)) * 100
 		local safe_hp_floor = math.min(thr, 300) + 35
+		local post_off_hp = hp - (state.armlet_bonus_hp or 550)
 		if (not NPC.IsAttacking(me)) and (not state.want_atk_target or now >= state.want_atk_until)
 			and (now - state.last_combat_at) >= delay and (now - state.last_damage_at) >= delay
-			and cur_pct <= max_pct and hp > safe_hp_floor and cd <= 0.01 and now >= state.ramp_until and (clk_now - state.last_order_clk) >= (ping + 0.35) then
+			and cur_pct <= max_pct and hp > safe_hp_floor and post_off_hp > 150 and cd <= 0.01 and now >= state.ramp_until and (clk_now - state.last_order_clk) >= (ping + 0.35) then
 			if H.can_toggle_now(me, armlet) then
 				if H.send_armlet_toggle(me, armlet) then
+					state.auto_off_at = now
+					state.auto_off_clk = clk_now
 					state.last_order_at = now
 					state.last_order_clk = clk_now
 					H.dbg("Auto-OFF: Safe out of combat")
