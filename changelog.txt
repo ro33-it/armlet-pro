@@ -1,3 +1,17 @@
+[v1.3.1]
+ru:
+- Архитектурный рефакторинг движка и таймингов:
+  - Суб-кадровый цикл `H.combat_step` вынесен в `OnFrame()` (с дедупликацией по `os.clock()` и страховкой в `OnUpdate()`) — мгновенная реакция на урон и `RE-ON` при любом FPS и пинге
+  - Единый счётчик попыток FSM (`toggle_attempt` / `re_on_sent_attempt`) и единые часы `os.clock()` в `tick_toggle_fsm` и `OnModifierDestroy`, плюс `OnModifierCreate` для мгновенного снятия замка по реальному модификатору Армлета
+  - Убран `ramp_until` с `OFF`-гейта (оставлен только реальный КД `cd <= 0.005` и защита от Ice Blast) — скрипт может тоглить сразу после ручного или боевого включения
+  - Урезана «липкость» угроз (`peak_thr` `1.25s -> 0.30s`, `hold_res` `1.5s -> 0.35s`), убраны ложные `POST_HIT` и блокировки `hold_for_hit` от спекулятивных замахов, `SetCallback(..., true)` перенесены строго после `state` и `H` + добавлена подробная диагностика `arp_debug`
+en:
+- Architectural engine & timing overhaul:
+  - Moved `H.combat_step` into sub-frame `OnFrame()` (deduplicated via `os.clock()`, backed up by `OnUpdate()`) for instant Frame-0 damage reaction and `RE-ON` across any FPS/ping
+  - Unified `toggle_attempt` / `re_on_sent_attempt` and `os.clock()` FSM across `tick_toggle_fsm` and `OnModifierDestroy`, plus `OnModifierCreate` instant unlock from the actual Armlet modifier
+  - Removed `ramp_until` from `OFF`-gate (strictly gated by item `cd <= 0.005` and AA Ice Blast) so manual/combat enable never stalls an urgent toggle
+  - Trimmed threat stickiness (`peak_thr` `1.25s -> 0.30s`, `hold_res` `1.5s -> 0.35s`), filtered speculative `atk` out of `hold_for_hit` / `stay_kills_soon` and guarded `POST_HIT` during FSM transitions, moved `SetCallback(..., true)` strictly after `state` & `H` init + added `arp_debug` gate diagnostics
+
 [v1.3.0]
 ru:
 - Полный аудит и исправление ядра + UI:
