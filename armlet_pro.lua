@@ -1,4 +1,4 @@
--- Armlet Pro v1.1.1 for Umbrella API v2.0
+-- Armlet Pro v1.2.0 for Umbrella API v2.0
 -- Menu path: Miscellaneous -> In Game -> Armlet Pro
 -- Frame-0 Pipelined Armlet Abuse, True Auto vs Manual HP Threshold (1v1-5v1),
 -- Heal & Shield Abuse Bridging, Pre-Illusion Armlet Enable, Blade Mail Cancel, Big Center Conflict Warning & Fixed HUD
@@ -518,7 +518,7 @@ local L = loc.Get
 local K = {
 	ORDER_ID = "armlet_pro_toggle",
 	DB_KEY = "armlet_pro",
-	VERSION = "v1.1.1",
+	VERSION = "v1.2.0",
 	UPD_HEAD_API = "https://api.github.com/repos/ro33-it/armlet-pro/git/ref/heads/main",
 	UPD_MIRRORS = {
 		{ name = "GitHub Raw", base = "https://raw.githubusercontent.com/ro33-it/armlet-pro/", bust = true },
@@ -532,16 +532,18 @@ local K = {
 	UPD_CHECK_SEC = 300,
 	CHANGELOG = {
 		ru = {
-			"Учёт реального пинга и FPS в каждом цикле абуза:",
-			"1) Замеряется живой `frame_dt` (FPS) и пинг (`OUTGOING + INCOMING`): скрипт автоматически компенсирует лаги и низкий FPS в упреждении снарядов (`lead`), запасе `m_pad`, тайминге пайплайна и быстром watchdog",
-			"2) Реалистичный расчёт «ШАНС %»: учитывает активных атакующих сейчас vs просто стоящих рядом, текущий запас HP сверх порога и все готовые щиты/хил (больше не пишет `1%`, когда враги просто стоят рядом или у тебя есть сейв-айтемы)",
-			"3) На HUD-плашке добавлены оба порога (`Сброс / Защита`, например `520 / 980 HP`) и телеметрия `пинг · FPS`",
+			"Движок переключения уровня «читер» (OnFrame + симуляция рампы + идеальный тайминг):",
+			"1) Пайплайн `RE-ON` и `POST_HIT` теперь исполняются в `script.OnFrame()` за точные ~35мс (ровно 1 серверный тик) вместо 66–99мс в `OnUpdate`",
+			"2) Исправлен баг с `RTT`: `watchdog_on` теперь подтверждает успешный RE-ON по реальному серверному КД Армлета (`cd > 0.10`) и полному RTT — исключены двойные сбросы и залипания при любом пинге",
+			"3) Умный солвер окна абуза: никогда не сбрасывает Армлет до 1 HP прямо перед летящей тычкой, если текущее HP переживает удар — впитывает удар и мгновенно абузит в окне КД атаки (`POST_HIT`), а при неминуемом летальном ударе заранее прожимает щит/хил",
+			"4) Учёт `data.castpoint`, `OnUnitAnimationEnd` (отмена фейк-атак), критов на снарядах дальников, `Echo Sabre / Harpoon / Geminate / Counter Helix`, живого `DoT DPS` и калиброванный расчёт `ШАНС %`",
 		},
 		en = {
-			"Live Ping + FPS compensation built into every toggle cycle:",
-			"1) Tracks live `frame_dt` (FPS) and Ping (`OUTGOING + INCOMING`) to adapt projectile lead, `m_pad` safety buffer, pipeline cadence & watchdog timing",
-			"2) Smarter `Survival %`: weights active attackers vs idle nearby enemies, excess HP cushion, active barriers & ready Shield/Heal items (no false `1%` when enemies are idle or sustain items are ready)",
-			"3) HUD pill now displays dual thresholds (`Reset / Protect` e.g. `520 / 980 HP`) + live `ping · FPS` telemetry",
+			"Cheater-grade toggle solver (OnFrame sub-frame FSM + ramp-survival simulation):",
+			"1) `RE-ON` & `POST_HIT` now execute inside `script.OnFrame()` at an exact ~35ms (1 server tick) instead of slipping to 66–99ms in `OnUpdate`",
+			"2) Fixed half-RTT `watchdog_on` bug: verifies RE-ON directly via server-confirmed Armlet cooldown (`cd > 0.10`) and full `RTT` (`ping_out + ping_in`)",
+			"3) Imminent-hit ramp solver: refuses to drop to 1 HP right into an incoming hit when current HP can tank it (tanks -> instant `POST_HIT` reset during attack cooldown), and bridges lethal bursts with instant Shield/Heal",
+			"4) Added `data.castpoint`, `OnUnitAnimationEnd` pump-fake cancel tracking, ranged projectile crit/proc damage, `Echo Sabre / Harpoon / Geminate / Counter Helix`, live `DoT DPS`, and calibrated `Survival %`",
 		},
 	},
 	CHANGELOG_HISTORY = {
@@ -688,7 +690,7 @@ local K = {
 	ITEM_NAME = "item_armlet",
 	MOD_ARMLET = "modifier_item_armlet_unholy_strength",
 	ICON_ARMLET = "panorama/images/items/armlet_png.vtex_c",
-	TICK_SEC = 0.052, -- > 1.5 server ticks so pipelined ON never collides into OFF's server tick
+	TICK_SEC = 0.036, -- exact 1 server tick + safety epsilon so OFF & RE-ON never collide in the same tick
 	RAMP_TIME = 0.56, -- real gate is Ability.GetCooldown(armlet) <= 0.005; RAMP_TIME is -wtf safety backup
 	ABUSE_RECOVER = 0.60,
 	DMG_KEYS = {
@@ -1191,21 +1193,28 @@ local state = {
 	last_hp = nil,
 	last_hp_time = 0,
 
-	-- DoT tick tracker (auto-learns exact tick interval from live HP drops!)
+	-- DoT tick tracker (auto-learns exact tick interval & live DPS from HP drops!)
 	dot_active = false,
 	dot_fastest_iv = 1.0,
 	dot_count = 0,
 	last_dot_tick_at = 0,
 	dot_measured_iv = 1.0,
+	last_dot_tick_dmg = 0,
+	dot_dps = 0,
 	last_damage_at = 0,
 
-	-- Incoming projectile, cast & melee swing threat pools
+	-- Incoming projectile, cast & melee swing/rhythm threat pools
 	projs = {},
 	linear_projs = {},
 	cast_threats = {},
 	enemy_swings = {},
+	enemy_rhythm = {},
+	enemy_close = {},
 	last_hit_at = 0,
 	last_hit_dmg = 0,
+	last_in_danger = false,
+	last_any_proj = false,
+	has_bash_threat = false,
 
 	-- Dynamic threshold & HUD telemetry
 	dyn_thr = 220,
@@ -1295,16 +1304,32 @@ function H.now()
 	return (GameRules and GameRules.GetGameTime and GameRules.GetGameTime()) or os.clock()
 end
 
-function H.ping()
+function H.ping_out()
 	if NetChannel and type(NetChannel.GetAvgLatency) == "function" then
 		local ok, p = pcall(NetChannel.GetAvgLatency, Enum.Flow.FLOW_OUTGOING)
 		if ok and type(p) == "number" and p >= 0 and p < 1.5 then
-			local ok2, p2 = pcall(NetChannel.GetAvgLatency, Enum.Flow.FLOW_INCOMING)
-			local inc = (ok2 and type(p2) == "number" and p2 >= 0 and p2 < 1.5) and p2 or p
-			return math.max(0.01, (p + inc) * 0.5)
+			return math.max(0.005, p)
 		end
 	end
-	return 0.045
+	return 0.04
+end
+
+function H.ping_in()
+	if NetChannel and type(NetChannel.GetAvgLatency) == "function" then
+		local ok, p = pcall(NetChannel.GetAvgLatency, Enum.Flow.FLOW_INCOMING)
+		if ok and type(p) == "number" and p >= 0 and p < 1.5 then
+			return math.max(0.005, p)
+		end
+	end
+	return H.ping_out()
+end
+
+function H.rtt()
+	return math.max(0.015, H.ping_out() + H.ping_in())
+end
+
+function H.ping()
+	return H.rtt() * 0.5
 end
 
 function H.frame_dt()
@@ -1353,6 +1378,104 @@ function H.magic_mult(me)
 	end
 	local mr = (NPC.GetMagicalArmorValue and NPC.GetMagicalArmorValue(me)) or 0.25
 	return H.clamp(1.0 - mr, 0.05, 2.0)
+end
+
+function H.unit_hit_damage(u, me, arm_m, mag_m, blk, s_amp, illu_mult)
+	if not u or not me then return 0, 0, false end
+	local raw_atk = (NPC.GetTrueMaximumDamage and NPC.GetTrueMaximumDamage(u)) or 68
+	local disarmed = NPC.HasState and NPC.HasState(u, Enum.ModifierState.MODIFIER_STATE_DISARMED)
+	if disarmed then return 0, 0, false end
+	local is_hero = NPC.IsHero(u)
+	local is_illu = NPC.IsIllusion(u)
+	local i_m = illu_mult or 1.0
+	local base_phys = math.max(0, raw_atk * arm_m - blk) * i_m
+	if not is_hero or is_illu then
+		return base_phys, base_phys, false
+	end
+
+	local amp = s_amp or H.spell_amp(u)
+	local passives_off = NPC.HasState(u, Enum.ModifierState.MODIFIER_STATE_PASSIVES_DISABLED)
+	local max_crit_mult = 1.0
+	local extra_flat = 0
+	local proc_magic, proc_phys, proc_pure = 0, 0, 0
+	local hit_mult = 1
+	local has_bash = false
+
+	for s = 0, 12 do
+		local ab = NPC.GetAbilityByIndex(u, s)
+		if ab and Ability.GetLevel(ab) > 0 then
+			local an = Ability.GetName(ab)
+			if an then
+				local ck = K.CRIT_ABILITIES[an]
+				if ck and not passives_off and Ability.GetCooldown(ab) <= 0.4 then
+					local cm = (Ability.GetLevelSpecialValueFor(ab, ck) or 100) / 100.0
+					if cm > max_crit_mult then max_crit_mult = cm end
+				end
+				if an == "lycan_shapeshift" then
+					local since_u = Ability.SecondsSinceLastUse and Ability.SecondsSinceLastUse(ab) or -1
+					local dur = Ability.GetLevelSpecialValueFor(ab, "duration") or 0
+					if since_u >= 0 and since_u < dur then
+						local cm = (Ability.GetLevelSpecialValueFor(ab, "crit_multiplier") or 100) / 100.0
+						if cm > max_crit_mult then max_crit_mult = cm end
+					end
+				end
+				local ank = K.ATTACK_NUKES[an]
+				if ank and Ability.GetCooldown(ab) <= 0.4 then
+					if ank.crit then
+						local cm = (Ability.GetLevelSpecialValueFor(ab, ank.crit) or 100) / 100.0
+						if cm > max_crit_mult then max_crit_mult = cm end
+					end
+					if ank.flat then
+						local fl = Ability.GetLevelSpecialValueFor(ab, ank.flat) or 0
+						if fl > extra_flat then extra_flat = fl end
+					end
+				end
+				if an == "obsidian_destroyer_arcane_orb" and Ability.GetToggleState and Ability.GetToggleState(ab) then
+					proc_pure = proc_pure + ((NPC.GetMana(u) or 600) * 0.14)
+				elseif an == "silencer_glaives_of_wisdom" and Ability.GetToggleState and Ability.GetToggleState(ab) then
+					proc_pure = proc_pure + ((Hero.GetIntellectTotal and Hero.GetIntellectTotal(u) or 60) * 0.65)
+				elseif an == "kunkka_tidebringer" and Ability.IsReady(ab) then
+					extra_flat = extra_flat + (Ability.GetLevelSpecialValueFor(ab, "damage_bonus") or 120)
+				elseif (an == "weaver_geminate_attack" or an == "legion_commander_moment_of_courage") and Ability.GetCooldown(ab) <= 0.4 then
+					hit_mult = 2
+				elseif an == "axe_counter_helix" and not passives_off and Ability.GetCooldown(ab) <= 0.4 then
+					local hd = Ability.GetLevelSpecialValueFor(ab, "damage") or 165
+					proc_pure = proc_pure + hd * 0.75
+				elseif not passives_off and (an == "slardar_bash" or an == "spirit_breaker_greater_bash" or an == "faceless_void_time_lock" or an == "troll_warlord_berserkers_rage") then
+					has_bash = true
+				end
+			end
+		end
+	end
+	for c_item, c_key in pairs(K.CRIT_ITEMS) do
+		local cit = NPC.GetItem(u, c_item, true)
+		if cit then
+			local cm = (Ability.GetSpecialValueFor and Ability.GetSpecialValueFor(cit, c_key) or 175) / 100.0
+			if cm > max_crit_mult then max_crit_mult = cm end
+		end
+	end
+	local echo = NPC.GetItem(u, "item_echo_sabre", true) or NPC.GetItem(u, "item_harpoon", true)
+	if echo and (not NPC.IsRanged(u)) and Ability.GetCooldown(echo) <= 0.4 then
+		hit_mult = 2
+	end
+	if NPC.GetItem(u, "item_basher", true) or NPC.GetItem(u, "item_abyssal_blade", true) then
+		has_bash = true
+	end
+	if NPC.GetItem(u, "item_monkey_king_bar", true) then proc_magic = proc_magic + 70 end
+	if NPC.GetItem(u, "item_maelstrom", true) then proc_magic = proc_magic + 45 end
+	if NPC.GetItem(u, "item_mjollnir", true) then proc_magic = proc_magic + 60 end
+	if NPC.GetItem(u, "item_bloodthorn", true) then proc_magic = proc_magic + 55 end
+	if NPC.GetItem(u, "item_revenants_brooch", true) then proc_magic = proc_magic + (raw_atk * 0.55) end
+	if NPC.GetItem(u, "item_diffusal_blade", true) or NPC.GetItem(u, "item_disperser", true) then
+		proc_phys = proc_phys + 40
+	end
+	local sw_mod = NPC.GetModifier and NPC.GetModifier(me, "modifier_ursa_fury_swipes_damage_increase")
+	if sw_mod and Modifier.GetStackCount then
+		proc_phys = proc_phys + (Modifier.GetStackCount(sw_mod) or 0) * 28
+	end
+	local phys_total = math.max(0, (raw_atk * max_crit_mult + extra_flat + proc_phys) * arm_m - blk)
+	local single_hit = phys_total + (proc_magic * (1.0 + amp) * mag_m) + proc_pure
+	return single_hit, single_hit * hit_mult, has_bash
 end
 
 function H.mitigate(me, raw, kind)
@@ -1653,9 +1776,9 @@ function H.cast_self_item(me, it, tgt_mode)
 	return false
 end
 
-function H.try_abuse_shield(me, now, hp, thr, danger, threat_dmg, cd)
+function H.try_abuse_shield(me, now, hp, thr, danger, threat_dmg, cd, force_emg)
 	if not danger then return false end
-	if (now - state.last_shield_at) < 0.28 then return false end
+	if (now - state.last_shield_at) < 0.22 then return false end
 	if NPC.IsStunned(me) or NPC.HasState(me, Enum.ModifierState.MODIFIER_STATE_MUTED)
 		or NPC.HasState(me, Enum.ModifierState.MODIFIER_STATE_HEXED)
 		or NPC.HasState(me, Enum.ModifierState.MODIFIER_STATE_OUT_OF_GAME) then
@@ -1664,10 +1787,10 @@ function H.try_abuse_shield(me, now, hp, thr, danger, threat_dmg, cd)
 
 	local on_cd = cd > 0.015 or now < state.ramp_until
 	local high_focus = state.last_hero_cnt >= 2 or state.last_total_burst >= 450
-	local need_bridge = on_cd and hp <= (thr + 140) and (threat_dmg >= (hp * 0.22) or hp <= math.max(320, thr * 0.80))
-	local lethal_now = (hp - threat_dmg) <= math.max(95, state.axe_dunk_floor) and hp <= math.max(thr + 180, 750)
-	local multi_burst = high_focus and hp <= thr and state.last_total_burst >= (hp * 0.72)
-	if not (need_bridge or lethal_now or multi_burst) then
+	local need_bridge = on_cd and hp <= math.max(thr + 160, 480) and (threat_dmg >= (hp * 0.20) or (hp - threat_dmg) <= 135 or hp <= math.max(340, thr * 0.82))
+	local lethal_now = (hp - threat_dmg) <= math.max(105, state.axe_dunk_floor) and hp <= math.max(thr + 220, 800)
+	local multi_burst = high_focus and hp <= math.max(thr, 540) and state.last_total_burst >= (hp * 0.65)
+	if not (force_emg or need_bridge or lethal_now or multi_burst) then
 		return false
 	end
 
@@ -1695,9 +1818,9 @@ function H.try_abuse_shield(me, now, hp, thr, danger, threat_dmg, cd)
 	return false
 end
 
-function H.try_abuse_heal(me, now, hp, thr, danger, threat_dmg, cd)
+function H.try_abuse_heal(me, now, hp, thr, danger, threat_dmg, cd, force_emg)
 	if not danger or state.ice_blast_active then return false end
-	if (now - state.last_heal_at) < 0.25 then return false end
+	if (now - state.last_heal_at) < 0.22 then return false end
 	if NPC.IsStunned(me) or NPC.HasState(me, Enum.ModifierState.MODIFIER_STATE_MUTED)
 		or NPC.HasState(me, Enum.ModifierState.MODIFIER_STATE_HEXED)
 		or NPC.HasState(me, Enum.ModifierState.MODIFIER_STATE_OUT_OF_GAME) then
@@ -1705,10 +1828,10 @@ function H.try_abuse_heal(me, now, hp, thr, danger, threat_dmg, cd)
 	end
 
 	local on_cd = cd > 0.015 or now < state.ramp_until
-	local lethal_floor = math.max(85, state.axe_dunk_floor)
-	local dying_in_cd = on_cd and ((hp - threat_dmg) <= lethal_floor or hp <= math.max(220, math.min(thr * 0.60, 420)))
-	local emergency = (hp - threat_dmg) <= 65 and hp <= math.max(360, thr * 0.78)
-	if not (dying_in_cd or emergency) then
+	local lethal_floor = math.max(95, state.axe_dunk_floor)
+	local dying_in_cd = on_cd and ((hp - threat_dmg) <= lethal_floor or hp <= math.max(250, math.min(thr * 0.70, 440)))
+	local emergency = (hp - threat_dmg) <= lethal_floor and hp <= math.max(460, thr * 0.85)
+	if not (force_emg or dying_in_cd or emergency) then
 		return false
 	end
 
@@ -1771,16 +1894,24 @@ function H.update_dots_and_hp(me, now)
 		if delta >= 4 then
 			if state.dot_active and delta <= 125 then
 				local gap = now - state.last_dot_tick_at
-				if gap >= 0.14 and gap <= 3.2 then
+				state.last_dot_tick_dmg = delta
+				if gap >= 0.08 and gap <= 3.2 then
 					state.dot_measured_iv = state.dot_measured_iv * 0.55 + gap * 0.45
+					local inst_dps = H.clamp(delta / gap, 0, 550)
+					state.dot_dps = state.dot_dps * 0.50 + inst_dps * 0.50
 				end
 				state.last_dot_tick_at = now
 			end
-			if delta >= 16 then
+			if delta >= 14 then
 				state.last_hit_at = now
 				state.last_hit_dmg = delta
 				for k, sw in pairs(state.enemy_swings) do
 					if (now >= (sw.hit_at - 0.18) and now <= (sw.hit_at + 0.25)) or now > sw.expire_at then
+						local rhy = state.enemy_rhythm[k]
+						if rhy then
+							rhy.last_landed_at = now
+							rhy.next_hit_at = now + rhy.period
+						end
 						state.enemy_swings[k] = nil
 					end
 				end
@@ -1790,6 +1921,10 @@ function H.update_dots_and_hp(me, now)
 				state.last_combat_at = now
 			end
 		end
+	end
+	if not state.dot_active then
+		state.dot_dps = 0
+		state.last_dot_tick_dmg = 0
 	end
 	state.last_hp = hp
 	state.last_hp_time = now
@@ -1835,12 +1970,12 @@ function H.scan_threats(me, now, force_scan)
 	if not mp then return false, 0, math.huge, false end
 
 	local scan_r = 1150
-	local ping = H.ping()
-	local ping_out = (NetChannel and NetChannel.GetAvgLatency and NetChannel.GetAvgLatency(Enum.Flow.FLOW_OUTGOING)) or (ping * 0.5)
-	local ping_in = (NetChannel and NetChannel.GetAvgLatency and NetChannel.GetAvgLatency(Enum.Flow.FLOW_INCOMING)) or (ping * 0.5)
+	local ping_out = H.ping_out()
+	local ping_in = H.ping_in()
+	local rtt = ping_out + ping_in
 	local frame_dt = H.frame_dt()
-	local tick_dt = (GlobalVars and GlobalVars.GetIntervalPerTick and GlobalVars.GetIntervalPerTick()) or K.TICK_SEC
-	local toggle_win = H.clamp(tick_dt + frame_dt + (ui.pipeline:Get() and (0.5 * ping_out + 0.015) or (ping_out + ping_in)), 0.04, 0.45)
+	local tick_dt = (GlobalVars and GlobalVars.GetIntervalPerTick and GlobalVars.GetIntervalPerTick()) or 0.0333
+	local toggle_win = H.clamp(tick_dt + frame_dt + (ui.pipeline:Get() and (ping_out + 0.035) or rtt), 0.04, 0.45)
 	local recover_win = K.ABUSE_RECOVER + ping_in + toggle_win
 
 	local function hold_res(kind, mult)
@@ -1864,8 +1999,10 @@ function H.scan_threats(me, now, force_scan)
 	state.ready_sustain = ready_sustain
 
 	local threats = {}
+	local close_enemies = {}
 	local total_burst = 0
 	local active_burst = 0
+	local cycle_pressure = 0
 	local immediate_burst = 0
 	local max_close_hit = 0
 	local max_single = 0
@@ -1874,6 +2011,7 @@ function H.scan_threats(me, now, force_scan)
 	local melee_min_eta = math.huge
 	local enemy_near = false
 	local safe_for_off = true
+	local has_bash_threat = false
 	local hero_cnt = 0
 	local focus_cnt = 0
 	local seen_idx = {}
@@ -1973,84 +2111,27 @@ function H.scan_threats(me, now, force_scan)
 								end
 							end
 
-							local raw_atk = (NPC.GetTrueMaximumDamage and NPC.GetTrueMaximumDamage(u)) or 68
-							local phys_hit = disarmed and 0 or (math.max(0, raw_atk * arm_m - blk) * illu_mult)
-
-							-- Factor enemy crits, attack nukes & on-hit orbs/procs (physical + magical + pure)
-							local burst_atk = phys_hit
-							local s_amp = 0
-							if is_hero and not is_illu then
-								s_amp = H.spell_amp(u)
-								if not disarmed then
-									local passives_off = NPC.HasState(u, Enum.ModifierState.MODIFIER_STATE_PASSIVES_DISABLED)
-									local max_crit_mult = 1.0
-									local extra_flat = 0
-									local proc_magic, proc_phys, proc_pure = 0, 0, 0
-									for s = 0, 12 do
-										local ab = NPC.GetAbilityByIndex(u, s)
-										if ab and Ability.GetLevel(ab) > 0 then
-											local an = Ability.GetName(ab)
-											if an then
-												local ck = K.CRIT_ABILITIES[an]
-												if ck and not passives_off and Ability.GetCooldown(ab) <= 0.4 then
-													local cm = (Ability.GetLevelSpecialValueFor(ab, ck) or 100) / 100.0
-													if cm > max_crit_mult then max_crit_mult = cm end
-												end
-												if an == "lycan_shapeshift" then
-													local since_u = Ability.SecondsSinceLastUse and Ability.SecondsSinceLastUse(ab) or -1
-													local dur = Ability.GetLevelSpecialValueFor(ab, "duration") or 0
-													if since_u >= 0 and since_u < dur then
-														local cm = (Ability.GetLevelSpecialValueFor(ab, "crit_multiplier") or 100) / 100.0
-														if cm > max_crit_mult then max_crit_mult = cm end
-													end
-												end
-												local ank = K.ATTACK_NUKES[an]
-												if ank and Ability.GetCooldown(ab) <= 0.4 then
-													if ank.crit then
-														local cm = (Ability.GetLevelSpecialValueFor(ab, ank.crit) or 100) / 100.0
-														if cm > max_crit_mult then max_crit_mult = cm end
-													end
-													if ank.flat then
-														local fl = Ability.GetLevelSpecialValueFor(ab, ank.flat) or 0
-														if fl > extra_flat then extra_flat = fl end
-													end
-												end
-												if an == "obsidian_destroyer_arcane_orb" and Ability.GetToggleState and Ability.GetToggleState(ab) then
-													proc_pure = proc_pure + ((NPC.GetMana(u) or 600) * 0.14)
-												elseif an == "silencer_glaives_of_wisdom" and Ability.GetToggleState and Ability.GetToggleState(ab) then
-													proc_pure = proc_pure + ((Hero.GetIntellectTotal and Hero.GetIntellectTotal(u) or 60) * 0.65)
-												elseif an == "kunkka_tidebringer" and Ability.IsReady(ab) then
-													extra_flat = extra_flat + (Ability.GetLevelSpecialValueFor(ab, "damage_bonus") or 120)
-												end
-											end
-										end
-									end
-									for c_item, c_key in pairs(K.CRIT_ITEMS) do
-										local cit = NPC.GetItem(u, c_item, true)
-										if cit then
-											local cm = (Ability.GetSpecialValueFor and Ability.GetSpecialValueFor(cit, c_key) or 175) / 100.0
-											if cm > max_crit_mult then max_crit_mult = cm end
-										end
-									end
-									if NPC.GetItem(u, "item_monkey_king_bar", true) then proc_magic = proc_magic + 70 end
-									if NPC.GetItem(u, "item_maelstrom", true) then proc_magic = proc_magic + 45 end
-									if NPC.GetItem(u, "item_mjollnir", true) then proc_magic = proc_magic + 60 end
-									if NPC.GetItem(u, "item_bloodthorn", true) then proc_magic = proc_magic + 55 end
-									if NPC.GetItem(u, "item_revenants_brooch", true) then proc_magic = proc_magic + (raw_atk * 0.55) end
-									if NPC.GetItem(u, "item_diffusal_blade", true) or NPC.GetItem(u, "item_disperser", true) then
-										proc_phys = proc_phys + 40
-									end
-									local sw_mod = NPC.GetModifier and NPC.GetModifier(me, "modifier_ursa_fury_swipes_damage_increase")
-									if sw_mod and Modifier.GetStackCount then
-										proc_phys = proc_phys + (Modifier.GetStackCount(sw_mod) or 0) * 28
-									end
-									local phys_total = math.max(0, (raw_atk * max_crit_mult + extra_flat + proc_phys) * arm_m - blk)
-									burst_atk = phys_total + (proc_magic * (1.0 + s_amp) * mag_m) + proc_pure
-								end
+							local s_amp = (is_hero and not is_illu) and H.spell_amp(u) or 0
+							local single_atk, burst_atk, u_bash = H.unit_hit_damage(u, me, arm_m, mag_m, blk, s_amp, illu_mult)
+							local phys_hit = single_atk
+							if u_bash and d <= (atk_r + 220) then
+								has_bash_threat = true
 							end
 
 							local can_hit_soon = (not cant_act) and (not disarmed) and (d <= atk_r + 160 or t_active > 0.15)
 							local attacking_me = (not cant_act) and (not disarmed) and NPC.IsAttacking(u) and d <= (atk_r + 95) and H.is_facing_pos(u, mp, 0.38)
+							if (is_hero or is_tower or is_rosh) and not is_illu and not cant_act and not disarmed and d <= (atk_r + 95) then
+								close_enemies[#close_enemies + 1] = {
+									unit = u,
+									idx = idx,
+									dmg = single_atk,
+									burst = burst_atk,
+									is_ranged = NPC.IsRanged(u),
+									atk_r = atk_r,
+									aps = aps,
+									attacking = attacking_me,
+								}
+							end
 							if is_hero or is_tower or is_rosh or attacking_me or d <= 520 then
 								safe_for_off = false
 							end
@@ -2171,7 +2252,9 @@ function H.scan_threats(me, now, force_scan)
 									end
 								end
 								local atk_threat = burst_atk * math.min(3.5, n_hits)
-								unit_threat = atk_threat + (spell_combo * (attacking_me and 1.0 or 0.78))
+								unit_threat = atk_threat + (spell_combo * (attacking_me and 0.65 or 0.50)) + cast_active_dmg * 0.45
+								local cyc_atk = (d <= atk_r + 140) and (single_atk * math.max(1.0, aps * math.max(0, recover_win - 0.12)) * (attacking_me and 1.0 or 0.55)) or 0
+								cycle_pressure = cycle_pressure + cyc_atk + cast_active_dmg + (attacking_me and best_spell1 * 0.25 or 0)
 								-- Immediate toggle-gap threat: active swings, close hitters, live spell casts
 								local imm_atk = attacking_me and burst_atk or ((d <= atk_r + 110 and not disarmed and not cant_act) and (phys_hit * 0.65) or 0)
 								local imm_spell = math.max(cast_active_dmg, (d <= 650 and H.is_facing_pos(u, mp, 0.35)) and (best_spell1 * 0.35) or 0)
@@ -2180,6 +2263,7 @@ function H.scan_threats(me, now, force_scan)
 								if can_hit_soon or d <= (atk_r + 90) then
 									local n_hits = math.max(1.0, aps * recover_win * 0.9)
 									unit_threat = phys_hit * math.min(2.2, n_hits)
+									cycle_pressure = cycle_pressure + phys_hit * (NPC.IsAttacking(u) and 1.0 or 0.60)
 									if NPC.IsAttacking(u) or d <= (atk_r + 40) then
 										unit_imm = phys_hit
 									end
@@ -2190,12 +2274,16 @@ function H.scan_threats(me, now, force_scan)
 									unit_threat = phys_hit * math.min(2.5, n_hits)
 									if attacking_me or d <= atk_r + 60 then
 										unit_imm = phys_hit * 0.85
+										cycle_pressure = cycle_pressure + phys_hit * 0.70
 									end
 								end
 							else
 								if attacking_me or d <= (atk_r + 90) then
 									unit_threat = phys_hit * 0.85
-									if attacking_me then unit_imm = phys_hit * 0.85 end
+									if attacking_me then
+										unit_imm = phys_hit * 0.85
+										cycle_pressure = cycle_pressure + phys_hit * 0.55
+									end
 								end
 							end
 
@@ -2274,24 +2362,26 @@ function H.scan_threats(me, now, force_scan)
 	state.last_total_burst = total_burst
 	state.last_max_single = max_single
 	state.max_close_hit = max_close_hit
+	state.enemy_close = close_enemies
+	state.has_bash_threat = has_bash_threat
 
 	-- 4. Exact Dual-Threshold Formula:
-	--    Auto Calculation ON -> 100% automatic from all enemy stats, Spell Amp, approach reach, APS, block & barriers
+	--    Auto Calculation ON -> smart reset floor around single-hit + ping/FPS/DoT buffer (avoids useless 510 resets for +40 HP)
 	--    Auto Calculation OFF -> strictly uses manual ui.hp_thr slider!
 	local is_huskar = ui.huskar_mode:Get() and NPC.GetUnitName(me) == "npc_dota_hero_huskar"
 	local raw_thr
 	local raw_protect
 
 	if ui.auto_thr:Get() then
-		local auto_floor = is_huskar and 140 or 200
-		local auto_cap = is_huskar and 485 or 510
-		local dot_pad = state.dot_active and (25 * state.dot_count) or 0
-		local m_pad = math.floor(45 + 240 * (ping_out + ping_in) + 320 * frame_dt + dot_pad + 0.5)
+		local auto_floor = is_huskar and 140 or 190
+		local auto_cap = is_huskar and 475 or 490
+		local dot_win_dmg = state.dot_active and math.max(25 * state.dot_count, state.dot_dps * 0.60) or 0
+		local m_pad = math.floor(38 + 200 * rtt + 260 * frame_dt + dot_win_dmg + 0.5)
 		local single_max = math.max(max_close_hit, melee_incoming_dmg)
 		local raw_calc = math.max(
 			auto_floor,
-			single_max * 1.15 + m_pad,
-			140 + 0.65 * immediate_burst
+			single_max + m_pad,
+			125 + 0.48 * immediate_burst
 		)
 		local toggle_calc = math.ceil(raw_calc / 10) * 10
 		if axe_floor > 0 then
@@ -2300,8 +2390,8 @@ function H.scan_threats(me, now, force_scan)
 		end
 		raw_thr = H.clamp(toggle_calc, auto_floor, auto_cap)
 
-		local focus_extra = 50 * math.max(0, focus_cnt - 1)
-		local surv_calc = math.floor(total_burst + m_pad + focus_extra - shield_absorb + 0.5)
+		local focus_extra = 55 * math.max(0, focus_cnt - 1) + (has_bash_threat and 75 or 0)
+		local surv_calc = math.floor(math.max(total_burst, cycle_pressure * 1.15) + m_pad + focus_extra - shield_absorb + 0.5)
 		raw_protect = H.clamp(surv_calc, 280, 1600)
 	else
 		local manual_t = ui.hp_thr:Get() or 280
@@ -2334,27 +2424,27 @@ function H.scan_threats(me, now, force_scan)
 		state.protect_thr = state.peak_protect
 	end
 
-	-- 5. Compute Sustain-Aware Sigmoid Survival Chance % (Armlet + Shields + Heals + Active vs Idle Threats!)
+	-- 5. Compute Realistic 1-Cycle Sigmoid Survival Chance % (Models Hit-Wait + Post-Hit Reset + Shields/Heals)
 	if state.ice_blast_active then
 		state.survival_pct = 8
 	elseif #threats == 0 and (not state.dot_active) then
 		state.survival_pct = 99
 	else
-		local hp_cushion = math.max(0, hp - state.dyn_thr) * 0.40
-		local eff_sustain = math.max(550, state.dyn_thr) + (ready_sustain * 0.85) + hp_cushion
-		local dot_threat = state.dot_active and (130 + state.dot_count * 60) or 0
-		local threat_now = math.max(active_burst, dot_threat)
-		local ratio = threat_now / math.max(1, eff_sustain)
-		local base_c = 100 / (1 + math.exp(5.5 * (ratio - 1.05)))
-		local lat_pen = H.clamp(1.0 - math.max(0, (toggle_win - 0.14) * 0.90), 0.42, 1.0)
+		local hp_cushion = math.max(0, hp - state.dyn_thr) * 0.35
+		local armlet_cap = 530
+		local eff_sustain = armlet_cap + (ready_sustain * 0.90) + hp_cushion
+		local dot_threat = state.dot_active and math.max(95 + state.dot_count * 45, state.dot_dps * 0.65) or 0
+		local cycle_threat = math.max(cycle_pressure, active_burst * 0.72, dot_threat)
+		local ratio = cycle_threat / math.max(1, eff_sustain)
+		local base_c = 100 / (1 + math.exp(5.2 * (ratio - 1.02)))
+		local lat_pen = H.clamp(1.0 - math.max(0, (rtt - 0.10) * 0.85) - (has_bash_threat and 0.12 or 0), 0.42, 1.0)
 		if state.dot_active and state.dot_fastest_iv <= 0.25 then
-			lat_pen = lat_pen * 0.78
+			lat_pen = lat_pen * 0.85
 		end
-		-- Cap low only if a single unavoidable shot is truly lethal even after Shields/Heals
-		if max_close_hit >= (550 + ready_sustain) then
+		if max_close_hit >= (540 + ready_sustain) then
 			base_c = math.min(base_c, 22)
 		end
-		state.survival_pct = H.clamp(math.floor(base_c * lat_pen + 0.5), 12, 99)
+		state.survival_pct = H.clamp(math.floor(base_c * lat_pen + 0.5), 10, 99)
 	end
 
 	state.last_enemy_near = enemy_near
@@ -2491,8 +2581,8 @@ function H.start_abuse_toggle(me, armlet, is_on, now, reason)
 	if state.toggle_fsm ~= nil then return false end
 	local clk = os.clock()
 	local fdt = H.frame_dt()
-	local p = H.ping()
-	if (clk - state.last_order_clk) < math.max(0.04, p + fdt + 0.025) then return false end
+	local rtt = H.rtt()
+	if (clk - state.last_order_clk) < math.max(0.036, rtt * 0.45 + fdt) then return false end
 	if not H.can_toggle_now(me, armlet) then return false end
 
 	if not is_on then
@@ -2502,8 +2592,8 @@ function H.start_abuse_toggle(me, armlet, is_on, now, reason)
 			state.toggle_on_at = now
 			state.toggle_on_clk = clk
 			state.ramp_until = now + K.RAMP_TIME
-			state.watchdog_until = now + p + fdt * 2 + 0.075
-			state.watchdog_until_clk = clk + p + fdt * 2 + 0.075
+			state.watchdog_until = now + rtt + fdt * 2 + 0.085
+			state.watchdog_until_clk = clk + rtt + fdt * 2 + 0.085
 			state.last_order_at = now
 			state.last_order_clk = clk
 			state.last_toggle_flash_at = now
@@ -2526,14 +2616,14 @@ function H.start_abuse_toggle(me, armlet, is_on, now, reason)
 		return false
 	end
 
-	-- Send OFF now; RE-ON fires via OnModifierDestroy or Ping+FPS adapted pipeline!
+	-- Send OFF now; RE-ON fires via OnFrame / OnModifierDestroy at exact 1-tick server spacing!
 	if H.send_armlet_toggle(me, armlet) then
 		state.toggle_fsm = "need_re_on"
 		state.toggle_off_at = now
 		state.toggle_off_clk = clk
 		local tick_dt = (GlobalVars and GlobalVars.GetIntervalPerTick and GlobalVars.GetIntervalPerTick()) or 0.0333
-		local pipe_gap = math.max(0.036, math.max(K.TICK_SEC, tick_dt + 0.015) - fdt * 0.45)
-		local gap_s = ui.pipeline:Get() and pipe_gap or (p + fdt + 0.035)
+		local pipe_gap = math.max(K.TICK_SEC, tick_dt + 0.0025)
+		local gap_s = ui.pipeline:Get() and pipe_gap or (rtt + fdt)
 		state.re_on_due_at = now + gap_s
 		state.re_on_due_clk = clk + gap_s
 		state.last_order_at = now
@@ -2549,7 +2639,7 @@ end
 function H.tick_toggle_fsm(me, armlet, is_on, now)
 	local clk = os.clock()
 	local fdt = H.frame_dt()
-	local p = H.ping()
+	local rtt = H.rtt()
 	if state.toggle_fsm == "need_re_on" then
 		local ready_pipe = ui.pipeline:Get() and clk >= state.re_on_due_clk
 		if (not is_on) or ready_pipe then
@@ -2559,8 +2649,8 @@ function H.tick_toggle_fsm(me, armlet, is_on, now)
 					state.toggle_on_at = now
 					state.toggle_on_clk = clk
 					state.ramp_until = now + K.RAMP_TIME
-					state.watchdog_until = now + p + fdt * 2 + 0.075
-					state.watchdog_until_clk = clk + p + fdt * 2 + 0.075
+					state.watchdog_until = now + rtt + fdt * 2 + 0.085
+					state.watchdog_until_clk = clk + rtt + fdt * 2 + 0.085
 					state.last_order_at = now
 					state.last_order_clk = clk
 					H.dbg("Armlet RE-ON sent")
@@ -2568,27 +2658,28 @@ function H.tick_toggle_fsm(me, armlet, is_on, now)
 			end
 			return true
 		end
-		if (clk - state.toggle_off_clk) > (p + 0.18) then
+		if (clk - state.toggle_off_clk) > (rtt + 0.16) then
 			state.toggle_fsm = "watchdog_on"
 			state.toggle_on_clk = clk
-			state.watchdog_until = now + p + fdt * 2 + 0.075
-			state.watchdog_until_clk = clk + p + fdt * 2 + 0.075
+			state.watchdog_until = now + rtt + fdt * 2 + 0.085
+			state.watchdog_until_clk = clk + rtt + fdt * 2 + 0.085
 		end
 		return true
 	elseif state.toggle_fsm == "watchdog_on" then
-		local min_wait = math.max(0.036, p + fdt)
-		if is_on and (clk - state.toggle_on_clk) >= min_wait then
+		local cd = Ability.GetCooldown(armlet) or 0
+		-- cd > 0.10 proves RE-ON completed on server (we only toggle OFF when cd <= 0.005)!
+		if is_on and (cd > 0.10 or (clk - state.toggle_on_clk) >= (rtt + fdt * 2 + 0.035)) then
 			state.toggle_fsm = nil
 			return false
 		end
 		if clk >= state.watchdog_until_clk then
-			if (not is_on) and H.can_toggle_now(me, armlet) and (Ability.GetCooldown(armlet) or 0) <= 0.005 then
+			if (not is_on) and H.can_toggle_now(me, armlet) and cd <= 0.005 then
 				H.send_armlet_toggle(me, armlet)
 				state.toggle_on_at = now
 				state.toggle_on_clk = clk
 				state.ramp_until = now + K.RAMP_TIME
-				state.watchdog_until = now + p + fdt * 2 + 0.095
-				state.watchdog_until_clk = clk + p + fdt * 2 + 0.095
+				state.watchdog_until = now + rtt + fdt * 2 + 0.095
+				state.watchdog_until_clk = clk + rtt + fdt * 2 + 0.095
 				state.last_order_at = now
 				state.last_order_clk = clk
 				H.dbg("Armlet Watchdog: recovered stuck-OFF -> ON!")
@@ -2597,39 +2688,208 @@ function H.tick_toggle_fsm(me, armlet, is_on, now)
 			state.toggle_fsm = nil
 			return false
 		end
-		-- LOCK ALL further toggle triggers until server confirms Armlet ON across ping+FPS!
+		-- LOCK ALL further toggle triggers until server confirms Armlet ON across full RTT!
 		return true
 	end
 	return false
 end
 
--- Check if this exact moment is safe to execute OFF->ON without stalling combat abuse!
-function H.is_safe_toggle_window(me, hp, is_on, now, any_proj, proj_eta, proj_dmg, melee_eta, melee_dmg)
-	if not is_on then return true end
+function H.collect_imminent_hits(me, now)
+	local hits = {}
+	local mp = Entity.GetAbsOrigin(me)
 
-	local ping = H.ping()
-	local gap = ui.pipeline:Get() and 0.055 or (ping * 1.5 + 0.04)
-
-	-- 1. Projectile timing check: only wait <=45ms for a survivable shot right about to hit when NO melee attack threatens
-	if ui.proj_sync:Get() and any_proj and (melee_dmg or 0) <= 0 and proj_eta > 0.00 and proj_eta < 0.048 and proj_dmg > 20 then
-		if (hp - proj_dmg) > math.max(120, state.max_close_hit + 55) then
-			return false
+	if ui.proj_sync:Get() then
+		for key, pr in pairs(state.projs) do
+			local eta = pr.impact_at - now
+			if eta >= -0.025 and eta <= 0.68 and (pr.dmg or 0) > 10 then
+				hits[#hits + 1] = { eta = math.max(0, eta), dmg = pr.dmg, src = "proj" }
+			end
 		end
-	end
-
-	-- 2. DoT tick-sync check: only wait when NO hero/tower/projectile is threatening and HP is healthy
-	if ui.dot_sync:Get() and state.dot_active and state.dot_count == 1 and (not any_proj) and (melee_dmg or 0) <= 0 and hp > 200 then
-		local iv = math.min(state.dot_fastest_iv, state.dot_measured_iv)
-		if iv >= 0.70 then
-			local since_tick = now - state.last_dot_tick_at
-			local until_next = iv - since_tick
-			if since_tick > 0.15 and until_next > 0.00 and until_next <= 0.045 then
-				return false
+		if mp then
+			local hull = (NPC.GetHullRadius(me) or 24) + 32
+			for key, lp in pairs(state.linear_projs) do
+				local elapsed = math.max(0, now - lp.created_at)
+				local cur_pos = lp.origin + lp.dir:Scaled(elapsed * lp.speed)
+				local rem_d = lp.dist - H.dist2d(lp.origin, cur_pos)
+				if rem_d > 0 then
+					local end_pos = cur_pos + lp.dir:Scaled(rem_d)
+					local perp_d, seg_t = H.point_to_segment_dist2d(mp, cur_pos, end_pos)
+					if perp_d <= (lp.radius + hull) then
+						local eta = (seg_t * rem_d) / math.max(1, lp.speed)
+						if eta >= -0.025 and eta <= 0.60 then
+							hits[#hits + 1] = { eta = math.max(0, eta), dmg = H.mitigate(me, 260, "magic"), src = "lproj" }
+						end
+					end
+				end
+			end
+		end
+		local mods = NPC.GetModifiers(me)
+		if mods then
+			for i = 1, #mods do
+				local m = mods[i]
+				local mn = Modifier.GetName(m)
+				local info = mn and K.DELAYED_NUKE_MODS[mn]
+				if info then
+					local rem = (Modifier.GetDieTime(m) or 0) - now
+					if rem > 0 and rem <= 0.65 then
+						hits[#hits + 1] = { eta = rem, dmg = H.mitigate(me, info.dmg, info.kind), src = "delay" }
+					end
+				end
 			end
 		end
 	end
 
-	return true
+	if ui.melee_sync:Get() then
+		for idx, ct in pairs(state.cast_threats) do
+			if ct.unit and Entity.IsAlive(ct.unit) then
+				local eta = ct.hit_at - now
+				if eta >= -0.025 and eta <= 0.65 then
+					hits[#hits + 1] = { eta = math.max(0, eta), dmg = ct.dmg, src = "cast" }
+				end
+			end
+		end
+		local seen_sw = {}
+		for idx, sw in pairs(state.enemy_swings) do
+			if sw.unit and Entity.IsAlive(sw.unit) then
+				local eta = sw.hit_at - now
+				if eta >= -0.025 and eta <= 0.65 then
+					seen_sw[idx] = true
+					hits[#hits + 1] = { eta = math.max(0, eta), dmg = sw.dmg or state.max_close_hit, src = "swing" }
+				end
+			end
+		end
+		-- Conservative fallback for active melee attackers & phase-locked attack rhythm
+		for i = 1, #state.enemy_close do
+			local ce = state.enemy_close[i]
+			if ce and not seen_sw[ce.idx] and ce.unit and Entity.IsAlive(ce.unit) then
+				if (not ce.is_ranged) and NPC.IsAttacking(ce.unit) and ce.dmg > 12 then
+					local rhy = state.enemy_rhythm[ce.idx]
+					if rhy and rhy.next_hit_at and (rhy.next_hit_at - now) > 0 and (rhy.next_hit_at - now) <= 0.45 then
+						hits[#hits + 1] = { eta = rhy.next_hit_at - now, dmg = ce.burst, src = "rhythm" }
+					else
+						local est_pt = H.clamp(0.24 / math.max(0.5, ce.aps), 0.09, 0.28)
+						hits[#hits + 1] = { eta = est_pt, dmg = ce.burst, src = "atk" }
+					end
+				end
+			end
+		end
+	end
+
+	if ui.dot_sync:Get() and state.dot_active and state.last_dot_tick_at > 0 then
+		local iv = math.min(state.dot_fastest_iv, state.dot_measured_iv)
+		if iv >= 0.30 then
+			local until_next = iv - (now - state.last_dot_tick_at)
+			if until_next >= -0.015 and until_next <= 0.25 then
+				local dd = math.max(18, state.last_dot_tick_dmg, state.dot_dps * iv)
+				hits[#hits + 1] = { eta = math.max(0, until_next), dmg = dd, src = "dot" }
+			end
+		end
+	end
+
+	table.sort(hits, function(a, b) return a.eta < b.eta end)
+	return hits
+end
+
+function H.eval_toggle_safety(hp, hits, fatal_floor)
+	local ping_out = H.ping_out()
+	local ping_in = H.ping_in()
+	local rtt = ping_out + ping_in
+	local fdt = H.frame_dt()
+	local tick_dt = (GlobalVars and GlobalVars.GetIntervalPerTick and GlobalVars.GetIntervalPerTick()) or 0.0333
+	local pipe_gap = ui.pipeline:Get() and math.max(K.TICK_SEC, tick_dt + 0.0025) or (rtt + fdt)
+	local t_off_srv = ping_out
+	local t_on_srv = ping_out + pipe_gap
+	local hp_off = math.max(1, hp - 550)
+
+	local toggle_would_die = false
+	local cum_toggle_dmg = 0
+	local soon_stay_dmg = 0
+	local all_06s_dmg = 0
+	local soonest_srv = math.huge
+	local soonest_dmg = 0
+
+	for i = 1, #hits do
+		local h = hits[i]
+		local eta_srv = math.max(0, h.eta - ping_in)
+		if eta_srv < soonest_srv then
+			soonest_srv = eta_srv
+			soonest_dmg = h.dmg
+		end
+		if eta_srv <= (t_on_srv + 0.14) then
+			soon_stay_dmg = soon_stay_dmg + h.dmg
+		end
+		if eta_srv <= 0.62 then
+			all_06s_dmg = all_06s_dmg + h.dmg
+		end
+		if eta_srv >= math.max(0.004, t_off_srv - 0.008) then
+			if eta_srv <= (t_on_srv + fdt * 0.75) then
+				cum_toggle_dmg = cum_toggle_dmg + h.dmg
+				if (hp_off - cum_toggle_dmg) <= math.max(2, state.axe_dunk_floor) then
+					toggle_would_die = true
+				end
+			elseif eta_srv <= (t_on_srv + 0.58) then
+				cum_toggle_dmg = cum_toggle_dmg + h.dmg
+				local ramp_hp = hp_off + math.min(550, ((eta_srv - t_on_srv) / 0.60) * 550) - cum_toggle_dmg
+				if ramp_hp <= fatal_floor then
+					toggle_would_die = true
+				end
+			end
+		end
+	end
+
+	return {
+		toggle_would_die = toggle_would_die,
+		stay_kills_soon = (hp - soon_stay_dmg) <= fatal_floor,
+		stay_kills_cycle = (hp - all_06s_dmg) <= fatal_floor,
+		soon_stay_dmg = soon_stay_dmg,
+		all_06s_dmg = all_06s_dmg,
+		soonest_srv = soonest_srv,
+		soonest_dmg = soonest_dmg,
+		t_on_srv = t_on_srv,
+	}
+end
+
+function H.fast_frame_tick()
+	if not ui.enable:Get() or not Engine.IsInGame() then return end
+	if GameRules and type(GameRules.IsPaused) == "function" and GameRules.IsPaused() then return end
+	local me = Heroes.GetLocal()
+	if not me or not Entity.IsAlive(me) then return end
+	local armlet = H.get_armlet(me)
+	if not armlet then return end
+
+	local now = H.now()
+	local is_on = H.is_armlet_on(me, armlet)
+
+	-- 1. Sub-frame RE-ON / Watchdog tick (executes at exact 35ms instead of waiting for 33ms OnUpdate!)
+	if H.tick_toggle_fsm(me, armlet, is_on, now) then
+		return
+	end
+
+	-- 2. Detect HP drops on frame 0 for instant emergency ON or POST_HIT reset!
+	H.update_dots_and_hp(me, now)
+	if not state.last_in_danger then return end
+
+	local hp = Entity.GetHealth(me) or 0
+	if not is_on then
+		if hp <= state.protect_thr then
+			H.start_abuse_toggle(me, armlet, false, now, "FRAME_ON")
+		end
+		return
+	end
+
+	local cd = Ability.GetCooldown(armlet) or 0
+	if cd > 0.005 or now < state.ramp_until then return end
+	if (now - state.last_hit_at) <= 0.14 then
+		local post_thr = math.min(485, math.max(state.dyn_thr, state.max_close_hit + 55))
+		if hp <= post_thr then
+			local hits = H.collect_imminent_hits(me, now)
+			local fatal_floor = math.max(35, state.axe_dunk_floor)
+			local sim = H.eval_toggle_safety(hp, hits, fatal_floor)
+			if not sim.toggle_would_die then
+				H.start_abuse_toggle(me, armlet, true, now, "POST_HIT")
+			end
+		end
+	end
 end
 
 -- ============================================================================
@@ -2641,6 +2901,7 @@ function H.run_armlet_logic(me, armlet, now)
 	local max_hp = Entity.GetMaxHealth(me) or 1
 	local cd = Ability.GetCooldown(armlet) or 0
 	local ping = H.ping()
+	local rtt = H.rtt()
 
 	-- 0. Finish any active pipelined OFF->ON / watchdog transition first!
 	if H.tick_toggle_fsm(me, armlet, is_on, now) then
@@ -2654,7 +2915,18 @@ function H.run_armlet_logic(me, armlet, now)
 	local thr = state.dyn_thr
 	local p_thr = state.protect_thr
 	local in_danger = enemy_near or any_proj or state.dot_active or ((now - state.last_damage_at) <= 2.6)
-	local threat_dmg = math.max(total_soon_dmg, melee_dmg, state.last_hero_cnt >= 3 and state.last_total_burst * 0.45 or 0)
+	state.last_in_danger = in_danger
+	state.last_any_proj = any_proj
+
+	local hits = H.collect_imminent_hits(me, now)
+	local fatal_floor = math.max(35, state.axe_dunk_floor)
+	local sim = H.eval_toggle_safety(hp, hits, fatal_floor)
+	local threat_dmg = math.max(
+		total_soon_dmg,
+		sim.all_06s_dmg,
+		melee_dmg,
+		state.last_hero_cnt >= 2 and state.last_total_burst * 0.50 or 0
+	)
 
 	-- 1.5 Blade Mail / Spiked Carapace attack cancel protection when abusing
 	if ui.cancel_attack_bm:Get() and (NPC.IsAttacking(me) or (state.want_atk_target and now < state.want_atk_until)) then
@@ -2671,49 +2943,47 @@ function H.run_armlet_logic(me, armlet, now)
 		end
 	end
 
-	-- 2. Shield & Heal Bridging (during Armlet 0.60s CD or massive 1v5 focus!)
-	H.try_abuse_shield(me, now, hp, p_thr, in_danger, threat_dmg, cd)
-	H.try_abuse_heal(me, now, hp, p_thr, in_danger, threat_dmg, cd)
+	-- 2. Shield & Heal Bridging (triggers IMMEDIATELY if fatal hit cannot be Armlet-ramped in time!)
+	local force_emg = is_on and sim.toggle_would_die and sim.stay_kills_soon
+	H.try_abuse_shield(me, now, hp, p_thr, in_danger, threat_dmg, cd, force_emg)
+	H.try_abuse_heal(me, now, hp, p_thr, in_danger, threat_dmg, cd, force_emg)
 
-	-- 3. Emergency / Lethal Incoming Projectile, Cast or Melee Attack (Ping + FPS compensated lead!)
+	-- Re-read HP after instant self-heal/shield
+	hp = Entity.GetHealth(me) or hp
+
+	-- 3. Off -> Instant ON on lethal incoming hit / low HP in danger
 	local fdt = H.frame_dt()
-	local lead = (ui.pipeline:Get() and (0.14 + ping * 0.5 + fdt * 1.5) or (0.14 + ping + fdt * 1.5)) + ping
-	local fatal_floor = math.max(45, state.axe_dunk_floor)
-	if ui.proj_sync:Get() and any_proj and total_soon_dmg > 0 then
-		local post_hp = hp - total_soon_dmg
-		-- Armlet is OFF -> instant ON if hit drops below protect threshold!
-		if (not is_on) and proj_eta <= (lead + 0.28) and post_hp <= p_thr then
-			if H.start_abuse_toggle(me, armlet, false, now, "PROJ_ON") then return end
-		end
-		-- Armlet is ON -> OFF->ON when hp < 540 and projectile won't kill inside 1-tick OFF window
-		if is_on and hp < 540 and cd <= 0.005 and now >= state.ramp_until and post_hp <= fatal_floor then
-			if proj_eta >= K.TICK_SEC and proj_eta <= (lead + 0.35) then
-				if H.start_abuse_toggle(me, armlet, true, now, "LETHAL_PROJ") then return end
+	local lead = (ui.pipeline:Get() and (0.14 + rtt * 0.5 + fdt * 1.5) or (0.14 + rtt + fdt * 1.5)) + H.ping_in()
+	if not is_on then
+		if ui.proj_sync:Get() and any_proj and total_soon_dmg > 0 then
+			if proj_eta <= (lead + 0.28) and (hp - total_soon_dmg) <= p_thr then
+				if H.start_abuse_toggle(me, armlet, false, now, "PROJ_ON") then return end
 			end
 		end
-	end
-	if is_on and hp < 540 and melee_dmg > 0 and cd <= 0.005 and now >= state.ramp_until then
-		if (hp - melee_dmg) <= fatal_floor then
-			if H.start_abuse_toggle(me, armlet, true, now, "LETHAL_MELEE") then return end
-		end
-	end
-
-	-- 4. Always-On Automatic HP Threshold + Instant Post-Hit Reset Abuse!
-	local just_hit = (now - state.last_hit_at) <= 0.20
-	local toggle_thr = math.min(thr, 520)
-	local post_hit_thr = math.min(math.max(toggle_thr, state.max_close_hit + 55), 515)
-	if not is_on then
 		if in_danger and hp <= p_thr and H.start_abuse_toggle(me, armlet, false, now, "LOW_HP_ON") then
 			return
 		end
 	elseif in_danger and cd <= 0.005 and now >= state.ramp_until then
-		if just_hit and hp <= post_hit_thr then
-			if H.start_abuse_toggle(me, armlet, true, now, "POST_HIT") then
-				return
-			end
-		elseif hp <= toggle_thr and H.is_safe_toggle_window(me, hp, true, now, any_proj, proj_eta, proj_dmg, melee_eta, melee_dmg) then
-			if H.start_abuse_toggle(me, armlet, true, now, "THR_" .. tostring(toggle_thr)) then
-				return
+		-- 4. Cheater Hit-Scheduler:
+		--    If toggling now dies at 1 HP / mid-ramp, BUT current HP can tank the imminent hit -> HOLD & reset right AFTER hit lands!
+		if sim.toggle_would_die and (not sim.stay_kills_soon) then
+			-- Deliberately hold ON so current HP absorbs hit -> POST_HIT fires on frame 0 after impact!
+		elseif not sim.toggle_would_die then
+			local just_hit = (now - state.last_hit_at) <= 0.22
+			local toggle_thr = math.min(thr, 490)
+			local post_hit_thr = math.min(math.max(toggle_thr, state.max_close_hit + 55), 485)
+			if just_hit and hp <= post_hit_thr then
+				if H.start_abuse_toggle(me, armlet, true, now, "POST_HIT") then
+					return
+				end
+			elseif hp < 540 and sim.stay_kills_cycle and #hits > 0 then
+				if H.start_abuse_toggle(me, armlet, true, now, "PRE_DODGE") then
+					return
+				end
+			elseif hp <= toggle_thr then
+				if H.start_abuse_toggle(me, armlet, true, now, "THR_" .. tostring(toggle_thr)) then
+					return
+				end
 			end
 		end
 	end
@@ -4474,6 +4744,7 @@ end
 function script.OnFrame()
 	H.upd_tick()
 	H.upd_draw_card()
+	H.fast_frame_tick()
 end
 
 function script.OnThemeUpdate()
@@ -4504,6 +4775,10 @@ function script.OnUpdate()
 		state.projs = {}
 		state.linear_projs = {}
 		state.cast_threats = {}
+		state.enemy_swings = {}
+		state.enemy_rhythm = {}
+		state.enemy_close = {}
+		state.dot_dps = 0
 		state.toggle_fsm = nil
 		state.last_hp = nil
 	end
@@ -4513,6 +4788,11 @@ function script.OnUpdate()
 		state.toggle_fsm = nil
 		state.projs = {}
 		state.cast_threats = {}
+		state.enemy_swings = {}
+		state.enemy_rhythm = {}
+		state.enemy_close = {}
+		state.dot_dps = 0
+		state.last_in_danger = false
 		state.last_hp = nil
 		state.want_atk_target = nil
 		state.pending_recast = nil
@@ -4667,32 +4947,82 @@ function script.OnPrepareUnitOrders(data)
 end
 
 function script.OnUnitAnimation(data)
-	if not ui.enable:Get() or not Engine.IsInGame() or not data then return end
+	if not ui.enable:Get() or not Engine.IsInGame() or not data or not data.unit then return end
 	local me = Heroes.GetLocal()
-	if not me or not Entity.IsAlive(me) or not data.unit then return end
+	if not me or not Entity.IsAlive(me) then return end
 	local seq = tostring(data.sequenceName or ""):lower()
 	local act = data.activity
-	local is_atk_act = (Enum and Enum.GameActivity and (act == Enum.GameActivity.ACT_DOTA_ATTACK or act == Enum.GameActivity.ACT_DOTA_ATTACK2))
-	if (not is_atk_act) and (not seq:find("attack", 1, true)) then return end
-
+	local is_atk_act = (Enum and Enum.GameActivity and (
+		act == Enum.GameActivity.ACT_DOTA_ATTACK
+		or act == Enum.GameActivity.ACT_DOTA_ATTACK2
+		or act == Enum.GameActivity.ACT_DOTA_ATTACK_EVENT
+	))
 	local now = H.now()
-	-- Record live enemy attack swings for exact melee timing against heavy right-clickers!
+
+	-- Track enemy dangerous cast-point spells + exact melee attack windups + phase-locked rhythm!
 	if not H.same_entity(data.unit, me) then
-		if ui.melee_sync:Get() and not Entity.IsSameTeam(me, data.unit) and not NPC.IsRanged(data.unit) then
-			local mp = Entity.GetAbsOrigin(me)
-			local up = Entity.GetAbsOrigin(data.unit)
-			if mp and up and H.dist2d(mp, up) <= 950 then
-				local aps = (NPC.GetAttacksPerSecond and NPC.GetAttacksPerSecond(data.unit)) or 1.0
-				local atk_pt = H.clamp((1.0 / math.max(0.25, aps)) * 0.35, 0.14, 0.48)
-				state.enemy_swings[Entity.GetIndex(data.unit)] = {
-					unit = data.unit,
-					hit_at = now + atk_pt,
-					expire_at = now + atk_pt + 0.18,
-				}
+		if Entity.IsSameTeam(me, data.unit) then return end
+		local idx = Entity.GetIndex(data.unit)
+		local mp = Entity.GetAbsOrigin(me)
+		local up = Entity.GetAbsOrigin(data.unit)
+		if not mp or not up then return end
+		local d = H.dist2d(mp, up)
+
+		if ui.melee_sync:Get() and NPC.IsHero(data.unit) and NPC.GetAbilityByActivity then
+			local ab = NPC.GetAbilityByActivity(data.unit, act)
+			if ab and Ability.GetLevel(ab) > 0 then
+				local an = Ability.GetName(ab)
+				local dc = an and K.DANGEROUS_CASTS[an]
+				local k_key = an and K.ABILITY_DMG[an]
+				if (dc or k_key) and d <= ((dc and dc.range or 950) + 150) then
+					local cp = (data.castpoint and data.castpoint > 0.02 and data.castpoint < 3.0) and data.castpoint or (Ability.GetCastPoint(ab) or 0.30)
+					local raw_s = (dc and dc.dmg_key and Ability.GetLevelSpecialValueFor(ab, dc.dmg_key))
+						or (k_key and Ability.GetLevelSpecialValueFor(ab, k_key))
+						or (Ability.GetDamage and Ability.GetDamage(ab))
+						or (dc and dc.base) or 0
+					if raw_s > 0 then
+						local mit = H.mitigate(me, raw_s * (1.0 + H.spell_amp(data.unit)), (dc and dc.kind) or "magic")
+						state.cast_threats[idx .. "_" .. an] = {
+							unit = data.unit,
+							name = an,
+							dmg = mit,
+							hit_at = now + cp,
+							expire_at = now + cp + 0.22,
+						}
+					end
+				end
 			end
+		end
+
+		if (not is_atk_act) and (not seq:find("attack", 1, true)) then return end
+		if ui.melee_sync:Get() and not NPC.IsRanged(data.unit) and d <= 950 then
+			local aps = (NPC.GetAttacksPerSecond and NPC.GetAttacksPerSecond(data.unit)) or 1.0
+			local atk_pt = (data.castpoint and data.castpoint > 0.03 and data.castpoint < 1.2)
+				and data.castpoint
+				or H.clamp((1.0 / math.max(0.25, aps)) * 0.30, 0.08, 0.48)
+			local arm_m = H.armor_mult(me)
+			local mag_m = H.magic_mult(me)
+			local blk = H.get_damage_block(me)
+			local s_amp = NPC.IsHero(data.unit) and H.spell_amp(data.unit) or 0
+			local _, burst_est = H.unit_hit_damage(data.unit, me, arm_m, mag_m, blk, s_amp, NPC.IsIllusion(data.unit) and 0.42 or 1.0)
+			local period = 1.0 / math.max(0.2, aps)
+			state.enemy_swings[idx] = {
+				unit = data.unit,
+				hit_at = now + atk_pt,
+				expire_at = now + atk_pt + 0.16,
+				dmg = burst_est,
+			}
+			state.enemy_rhythm[idx] = {
+				period = period,
+				atk_pt = atk_pt,
+				last_start = now,
+				next_hit_at = now + period + atk_pt,
+			}
 		end
 		return
 	end
+
+	if (not is_atk_act) and (not seq:find("attack", 1, true)) then return end
 
 	if not (ui.auto_on_atk:Get() or ui.auto_on_obj:Get()) then return end
 	local armlet = H.get_armlet(me)
@@ -4746,6 +5076,23 @@ function script.OnUnitAnimation(data)
 	end
 end
 
+function script.OnUnitAnimationEnd(data)
+	if not data or not data.unit then return end
+	local idx = Entity.GetIndex(data.unit)
+	local now = H.now()
+	local sw = state.enemy_swings[idx]
+	-- If attacker cancelled swing early (pump fake), drop it immediately so we don't freeze!
+	if sw and (sw.hit_at - now) > 0.04 then
+		state.enemy_swings[idx] = nil
+	end
+	local prefix = tostring(idx) .. "_"
+	for k in pairs(state.cast_threats) do
+		if k:sub(1, #prefix) == prefix then
+			state.cast_threats[k] = nil
+		end
+	end
+end
+
 function script.OnDraw()
 	if not ui.enable:Get() or not Engine.IsInGame() then return end
 	R.ensure_fonts()
@@ -4787,9 +5134,16 @@ function script.OnProjectile(data)
 
 	local dmg = 90
 	if data.isAttack then
-		local raw = (src and Entity.IsNPC(src) and NPC.GetTrueMaximumDamage and NPC.GetTrueMaximumDamage(src)) or 80
-		if src and Entity.IsNPC(src) and NPC.IsIllusion(src) then raw = raw * 0.42 end
-		dmg = H.mitigate(me, raw, "phys")
+		if src and Entity.IsNPC(src) then
+			local arm_m = H.armor_mult(me)
+			local mag_m = H.magic_mult(me)
+			local blk = H.get_damage_block(me)
+			local illu_m = NPC.IsIllusion(src) and 0.42 or 1.0
+			local _, burst = H.unit_hit_damage(src, me, arm_m, mag_m, blk, nil, illu_m)
+			dmg = burst
+		else
+			dmg = H.mitigate(me, 80, "phys")
+		end
 	else
 		local ab = data.ability
 		local resolved = false
@@ -4885,13 +5239,14 @@ function script.OnModifierDestroy(npc, mod)
 			local now = H.now()
 			local clk = os.clock()
 			if H.send_armlet_toggle(me, armlet) then
-				local p = H.ping()
+				local rtt = H.rtt()
+				local fdt = H.frame_dt()
 				state.toggle_fsm = "watchdog_on"
 				state.toggle_on_at = now
 				state.toggle_on_clk = clk
 				state.ramp_until = now + K.RAMP_TIME
-				state.watchdog_until = now + p + 0.09
-				state.watchdog_until_clk = clk + p + 0.09
+				state.watchdog_until = now + rtt + fdt * 2 + 0.085
+				state.watchdog_until_clk = clk + rtt + fdt * 2 + 0.085
 				state.last_order_at = now
 				state.last_order_clk = clk
 				H.dbg("Armlet RE-ON sent instantly on OnModifierDestroy!")

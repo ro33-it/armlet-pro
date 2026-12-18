@@ -1,3 +1,17 @@
+[v1.2.0]
+ru:
+- Движок переключения уровня «читер» (`OnFrame` + симуляция рампы + идеальный тайминг):
+  - Пайплайн `RE-ON` (~35мс, ровно 1 серверный тик) и `POST_HIT` теперь исполняются прямо в `script.OnFrame()` без задержек до 66–99мс в `OnUpdate`
+  - Исправлен баг с `RTT` в `watchdog_on`: успешный `RE-ON` подтверждается по реальному серверному КД Армлета (`cd > 0.10`) и полному RTT (`ping_out + ping_in`), убирая двойные сбросы и залипания на любом пинге
+  - Умный солвер входящих ударов (`eval_toggle_safety`): не сбрасывает Армлет на 1 HP прямо перед летящим ударом, если текущее HP переживает тычку — впитывает урон и сбрасывает за 0мс сразу ПОСЛЕ удара в окне КД атаки, а от неизбежного летала заранее защищает готовым щитом/хилом
+  - Учёт точного `data.castpoint`, `OnUnitAnimationEnd` (отмена фейковых замахов), критов/проков на снарядах дальников, `Echo Sabre / Harpoon / Geminate / Counter Helix`, живого `DoT DPS` и откалиброванный расчёт `ШАНС %` по реальной нагрузке за цикл
+en:
+- Cheater-grade toggle solver (`OnFrame` sub-frame FSM + ramp-survival simulation):
+  - `RE-ON` (~35ms, exact 1 server tick) and instant `POST_HIT` now run inside `script.OnFrame()` instead of slipping to 66–99ms in `OnUpdate`
+  - Fixed half-RTT `watchdog_on` bug: verifies RE-ON via server-confirmed Armlet cooldown (`cd > 0.10`) and full `RTT` (`ping_out + ping_in`), eliminating double-toggles and stalls at any ping
+  - Imminent-hit ramp solver (`eval_toggle_safety`): refuses to drop to 1 HP straight into an incoming hit when current HP can tank it (tanks -> instant frame-0 `POST_HIT` during attack cooldown), and triggers Shield/Heal bridging for unavoidable lethal bursts
+  - Added `data.castpoint`, `OnUnitAnimationEnd` pump-fake cancel handling, ranged projectile crits/procs, `Echo Sabre / Harpoon / Geminate / Counter Helix`, live `DoT DPS`, and calibrated 1-cycle `Survival %`
+
 [v1.1.1]
 ru:
 - Живой учёт пинга и FPS при каждом абузе: замер `frame_dt` (`FPS`) и `GetAvgLatency` автоматически адаптирует запас `m_pad`, упреждение снарядов (`lead`), интервал пайплайна и быстрый watchdog
