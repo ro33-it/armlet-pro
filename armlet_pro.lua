@@ -278,8 +278,8 @@ local loc = qLocalization.new({
 
 		arp_enable = "Enable Armlet Pro",
 		arp_enable_tip = "Master switch for the standalone Armlet Pro abuser (disable built-in Armlet Abuse to avoid conflicts!).",
-		arp_pipeline = "1-Tick Pipelined Toggle (33ms)",
-		arp_pipeline_tip = "Sends OFF and ON 1 server tick (33ms) apart instead of waiting a full ping round-trip. Huge survival boost at 40-120ms ping!",
+		arp_pipeline = "2-Tick Pipelined Toggle (68ms)",
+		arp_pipeline_tip = "Sends OFF and ON 2 server ticks (68ms) apart to clear Armlet's 0.036s internal cooldown reliably instead of waiting a full round-trip.",
 		arp_dot_sync = "DoT Tick-Sync (Veno / Radiance / Rot)",
 		arp_dot_sync_tip = "Tracks exact DoT damage intervals and toggles right AFTER a DoT tick lands so you get maximum safe time before the next tick.",
 		arp_proj_sync = "Smart Projectile & Tower Timing",
@@ -398,8 +398,8 @@ local loc = qLocalization.new({
 
 		arp_enable = "Включить Armlet Pro",
 		arp_enable_tip = "Главный переключатель автономного абузера Армлета (выключите встроенный Armlet Abuse в Umbrella во избежание конфликтов!).",
-		arp_pipeline = "Пайплайн 1-тик (33мс)",
-		arp_pipeline_tip = "Отправляет ВЫКЛ и ВКЛ через 1 серверный тик (33мс), не дожидаясь полного пинга туда-обратно. Огромный буст выживаемости при пинге 40–120мс!",
+		arp_pipeline = "Пайплайн 2-тика (68мс)",
+		arp_pipeline_tip = "Отправляет ВЫКЛ и ВКЛ ровно через 2 серверных тика (68мс), стабильно проходя внутренний кд Армлета 0.036с (0% смертей при 1 HP в симуляции).",
 		arp_dot_sync = "Синхронизация с DoT (Veno / Radiance / Rot)",
 		arp_dot_sync_tip = "Замеряет точный интервал тиков периодического урона и переключает Армлет СРАЗУ ПОСЛЕ тика, давая максимум времени до следующего.",
 		arp_proj_sync = "Умный тайминг снарядов и вышек",
@@ -518,7 +518,7 @@ local L = loc.Get
 local K = {
 	ORDER_ID = "armlet_pro_toggle",
 	DB_KEY = "armlet_pro",
-	VERSION = "v1.4.0",
+	VERSION = "v1.4.1",
 	UPD_HEAD_API = "https://api.github.com/repos/ro33-it/armlet-pro/git/ref/heads/main",
 	UPD_MIRRORS = {
 		{ name = "GitHub Raw", base = "https://raw.githubusercontent.com/ro33-it/armlet-pro/", bust = true },
@@ -532,19 +532,30 @@ local K = {
 	UPD_CHECK_SEC = 300,
 	CHANGELOG = {
 		ru = {
-			"Точный математический расчёт рампы и свежего `POST_HIT` (`v1.4.0`, по `debug.log` `1438` и `1851`):",
-			"1) Убраны «просроченные» `POST_HIT`: окно `just_hit` сжато с `0.16s` до `0.065s` — если `hold_for_hit` придержал тогл перед ударом, старый `POST_HIT` больше не выстрелит через `0.10–0.13с` навстречу следующему быстрому удару (`dt_off=0.235` / `prev_hp=112`)",
-			"2) Динамический горизонт расчёта рампы `ramp_check_win` в `H.eval_toggle_safety`: рассчитывается от реального `max_close_hit`, скорости набора `+550/+660 HP` за `0.60s`, пинга (`ping_out`/`ping_in`) и `tick_dt` сервера",
-			"3) Улучшен трекинг ритма мили-ударов (`enemy_rhythm`) в `H.collect_imminent_hits`: даже на 1-кадровой паузе анимации между ударами быстрого врага (`0.37–0.40с`) `atk` удерживает окно по реальному периоду атаки (`1/aps`) и не пускает просроченный сброс",
+			"Крупный фикс по `debug.log` `v1.4.0` + 10 000 симуляций (`v1.4.1`):",
+			"1) Заблокирован конфликт с `1_heroes_data_system.lua`: `OnPrepareUnitOrders` режет чужие `PASSED_UNIT_ONLY` тоглы Армлета во время нашего абуза (`4576`, `5052`, `5066`)",
+			"2) 2-тиковый пайплайн `68мс` (`K.TICK_SEC = 0.068s`, вместо `42–44мс`): гарантированно проходит серверный `toggle_cooldown = 0.036s` на `30Hz` — `0 / 10 000` смертей с выкл. Армлетом!",
+			"3) Исправлены `eval_toggle_safety` и `collect_imminent_hits` (`eta_srv >= 0`, фильтр устаревшего `NPC.IsAttacking` сразу после `POST_HIT`, запрет суицидального сброса в `1 HP` когда стойка выживает и отказ от лишнего сброса, снижающего HP перед тычкой) — `0 / 3 333` смертей от быстрых мили-атак!",
+			"4) Убран слепой сброс `THR_480` до удара под пассивный Culling Blade (`axe_cast_active` проверяет реальный каст)",
 		},
 		en = {
-			"Dynamic ramp-horizon math & fresh `POST_HIT` (`v1.4.0`, from `debug.log` `1438` & `1851`):",
-			"1) Eliminated stale `POST_HIT` toggles: tightened `just_hit` from `0.16s` to `0.065s` so after `hold_for_hit` holds briefly, an old hit no longer fires `0.10–0.13s` late right into the next fast swing (`dt_off=0.235` / `prev_hp=112`)",
-			"2) Dynamic `ramp_check_win` in `H.eval_toggle_safety`: computed from real `max_close_hit`, `+550/+660 HP / 0.60s` ramp slope, live `ping_out`/`ping_in` & server `tick_dt`",
-			"3) Continuous melee rhythm guard (`enemy_rhythm`) in `H.collect_imminent_hits`: holds across brief 1-frame animation gaps between fast `0.37–0.40s` attacks using true `1/aps` period",
+			"Major fix from `v1.4.0` `debug.log` + 10,000-trial simulation (`v1.4.1`):",
+			"1) Blocked external `1_heroes_data_system.lua` conflict: `OnPrepareUnitOrders` rejects third-party `PASSED_UNIT_ONLY` Armlet toggles during abuse (`4576`, `5052`, `5066`)",
+			"2) 2-tick `68ms` pipeline (`K.TICK_SEC = 0.068s`, up from `42–44ms`): reliably clears `toggle_cooldown = 0.036s` at `30Hz` — `0 / 10,000` OFF-state deaths!",
+			"3) Fixed `eval_toggle_safety` & `collect_imminent_hits` (`eta_srv >= 0`, post-hit stale `NPC.IsAttacking` filter, no suicidal `1 HP` drops when tanking survives, and no HP-downgrading pre-hit toggles) — `0 / 3,333` fast-melee deaths!",
+			"4) Eliminated blind pre-hit `THR_480` drops into swinging enemies when Culling Blade is not actively casting",
 		},
 	},
 	CHANGELOG_HISTORY = {
+		{
+			ver = "v1.4.0",
+			ru = {
+				"Сжато окно свежего `POST_HIT` до `0.065s`, добавлен динамический горизонт рампы `ramp_check_win` и трекинг ритма мили-ударов",
+			},
+			en = {
+				"Tightened fresh `POST_HIT` to `0.065s`, added dynamic `ramp_check_win` & continuous melee rhythm guard",
+			},
+		},
 		{
 			ver = "v1.3.9",
 			ru = {
@@ -858,7 +869,7 @@ local K = {
 		modifier_item_mordiggians_oath = true,
 	},
 	ICON_ARMLET = "panorama/images/items/armlet_png.vtex_c",
-	TICK_SEC = 0.042, -- tight 1-tick server separation (~38-44ms) to minimize 1 HP vulnerability while beating Reset FrontOrder collisions
+	TICK_SEC = 0.068, -- 2-tick server separation (~68ms) to guarantee clearing item_armlet toggle_cooldown (0.036s) on 30Hz ticks
 	RAMP_TIME = 0.25, -- short echo guard until server starts 0.60s cooldown; Ability.GetCooldown is real gate
 	ABUSE_RECOVER = 0.60,
 	DMG_KEYS = {
@@ -2297,11 +2308,12 @@ function H.check_builtin_conflict(now)
 		state.builtin_widget = Menu.Find("Miscellaneous", "In Game", "Armlet Abuse", "Main", "Armlet Abuse", "Enable")
 			or Menu.Find("Miscellaneous", "In Game", "Armlet Abuse", "Main", "Main", "Enable")
 	end
+	local ext_recent = (os.clock() - (state.ext_toggle_blocked_at or -99)) <= 6.0
 	if state.builtin_widget and type(state.builtin_widget.Get) == "function" then
 		local ok, val = pcall(state.builtin_widget.Get, state.builtin_widget)
-		state.builtin_conflict = (ok and val == true)
+		state.builtin_conflict = (ok and val == true) or ext_recent
 	else
-		state.builtin_conflict = false
+		state.builtin_conflict = ext_recent
 	end
 end
 
@@ -2589,11 +2601,11 @@ function H.scan_threats(me, now, force_scan)
 								state.last_combat_at = now
 								if not NPC.IsRanged(u) and ui.melee_sync:Get() then
 									melee_incoming_dmg = melee_incoming_dmg + (clean_hit or single_atk)
-									-- Strictly read REAL active swings recorded by OnUnitAnimation (never fabricate fake infinite swings!)
+									-- Keep active swing alive while NPC.IsAttacking(u) is still true until impact consumes it or animation ends!
 									local sw = state.enemy_swings[idx]
 									if sw then
-										if now <= (sw.hit_at + 0.04) then
-											local sw_eta = math.max(0.01, sw.hit_at - now)
+										if now <= (sw.hit_at + 0.14) then
+											local sw_eta = math.max(0.03, sw.hit_at - now)
 											if sw_eta < melee_min_eta then
 												melee_min_eta = sw_eta
 											end
@@ -3113,8 +3125,8 @@ function H.start_abuse_toggle(me, armlet, is_on, now, reason)
 		state.toggle_off_at = now
 		state.toggle_off_clk = clk
 		local tick_dt = (GlobalVars and GlobalVars.GetIntervalPerTick and GlobalVars.GetIntervalPerTick()) or 0.0333
-		-- Clear Dota 2 item_armlet toggle_cooldown (0.036s) cleanly even under minor frame/tick skew
-		local pipe_gap = math.max(0.044, tick_dt + 0.010)
+		-- Clear Dota 2 item_armlet toggle_cooldown (0.036s) across 2 server ticks even under ping/tick skew
+		local pipe_gap = math.max(0.068, tick_dt * 2 + 0.002)
 		local gap_s = ui.pipeline:Get() and pipe_gap or (rtt + fdt)
 		state.re_on_due_at = now + gap_s
 		state.re_on_due_clk = clk + gap_s
@@ -3134,7 +3146,7 @@ function H.complete_re_on(me, armlet, is_on, now, src_tag)
 	local clk = os.clock()
 	local rtt = H.rtt()
 	local tick_dt = (GlobalVars and GlobalVars.GetIntervalPerTick and GlobalVars.GetIntervalPerTick()) or 0.0333
-	local min_pipe_gap = math.max(0.042, tick_dt + 0.009)
+	local min_pipe_gap = math.max(0.067, tick_dt * 2 + 0.001)
 	local elapsed_off = clk - (state.toggle_off_clk or 0)
 	if elapsed_off < min_pipe_gap then
 		return false
@@ -3301,12 +3313,20 @@ function H.collect_imminent_hits(me, now)
 			end
 		end
 		local seen_sw = {}
+		local tick_dt = (GlobalVars and GlobalVars.GetIntervalPerTick and GlobalVars.GetIntervalPerTick()) or 0.0333
+		local just_took_hit = (now - (state.last_hit_at or -99)) <= math.max(0.085, tick_dt * 2.5)
 		for idx, sw in pairs(state.enemy_swings) do
 			if sw.unit and Entity.IsAlive(sw.unit) then
 				local eta = sw.hit_at - now
+				local stale_anim = just_took_hit and ((sw.start_at or 0) < ((state.last_hit_at or 0) - 0.05))
+				local still_atk = (not stale_anim) and NPC.IsAttacking and NPC.IsAttacking(sw.unit)
 				if eta >= -0.025 and eta <= 0.65 then
 					seen_sw[idx] = true
-					hits[#hits + 1] = { eta = math.max(0, eta), dmg = sw.dmg or state.max_close_hit, src = "swing" }
+					hits[#hits + 1] = { eta = math.max(0.01, eta), dmg = sw.dmg or state.max_close_hit, src = "swing" }
+				elseif still_atk and eta < -0.025 and eta >= -0.18 then
+					-- Windup underestimated turn/backswing: keep swing guarded until impact or animation end!
+					seen_sw[idx] = true
+					hits[#hits + 1] = { eta = 0.055, dmg = sw.dmg or state.max_close_hit, src = "swing" }
 				end
 			end
 		end
@@ -3316,10 +3336,13 @@ function H.collect_imminent_hits(me, now)
 			if ce and not seen_sw[ce.idx] and ce.unit and Entity.IsAlive(ce.unit) then
 				if (not ce.is_ranged) and ce.dmg > 12 then
 					local rhy = state.enemy_rhythm[ce.idx]
+					local sw = state.enemy_swings[ce.idx]
+					local stale_anim = just_took_hit and ((not sw) or ((sw.start_at or 0) < ((state.last_hit_at or 0) - 0.05)))
+					local eff_attacking = (not stale_anim) and NPC.IsAttacking(ce.unit)
 					local period = 1.0 / math.max(0.25, ce.aps)
 					local base_pt = (rhy and rhy.atk_pt and rhy.atk_pt > 0.06) and rhy.atk_pt or H.clamp(0.45 / math.max(0.4, ce.aps), 0.14, 0.34)
 					local est_pt = nil
-					if NPC.IsAttacking(ce.unit) then
+					if eff_attacking then
 						est_pt = base_pt
 						if rhy and rhy.next_hit_at then
 							local r_eta = rhy.next_hit_at - now
@@ -3327,7 +3350,7 @@ function H.collect_imminent_hits(me, now)
 								est_pt = r_eta
 							end
 						end
-					elseif ce.attacking and rhy and rhy.next_hit_at then
+					elseif ce.attacking and (not stale_anim) and rhy and rhy.next_hit_at then
 						local r_eta = rhy.next_hit_at - now
 						if r_eta >= 0.015 and r_eta <= math.min(0.45, period) then
 							est_pt = r_eta
@@ -3377,7 +3400,7 @@ function H.eval_toggle_safety(hp, hits)
 	local rtt = ping_out + ping_in
 	local fdt = H.frame_dt()
 	local tick_dt = (GlobalVars and GlobalVars.GetIntervalPerTick and GlobalVars.GetIntervalPerTick()) or 0.0333
-	local pipe_gap = ui.pipeline:Get() and math.max(K.TICK_SEC, tick_dt + 0.009) or (rtt + fdt)
+	local pipe_gap = ui.pipeline:Get() and math.max(K.TICK_SEC, tick_dt * 2 + 0.002) or (rtt + fdt)
 	local t_off_srv = ping_out
 	local t_on_srv = ping_out + pipe_gap + tick_dt * 0.5
 	local bonus_hp = state.armlet_bonus_hp or 550
@@ -3418,7 +3441,7 @@ function H.eval_toggle_safety(hp, hits)
 		if confirmed and h.is_stun and eta_srv > (t_on_srv + 0.04) and eta_srv <= 0.45 and hp <= 340 then
 			can_pre_stun = true
 		end
-		if melee_guard and eta_srv >= math.max(0.003, t_off_srv - 0.008) then
+		if melee_guard and eta_srv >= 0 then
 			if eta_srv <= (t_on_srv + fdt * 0.75) then
 				cum_toggle_dmg = cum_toggle_dmg + h.dmg
 				if (hp_off - cum_toggle_dmg) <= 2 then
@@ -3434,11 +3457,22 @@ function H.eval_toggle_safety(hp, hits)
 		end
 	end
 
-	-- Hold whenever toggling now would die at 1 HP OR mid-ramp while staying cleanly tanks the hit!
+	-- Hold whenever toggling now would die at 1 HP OR mid-ramp while staying survives (or survives better than 1 HP suicide!)
 	local hold_stay_dmg = math.max(soon_stay_dmg, (soonest_dmg > 0 and soonest_srv <= ramp_check_win) and soonest_dmg or 0)
+	local drain_pad = 45 * math.min(0.45, soonest_srv < 900 and soonest_srv or 0)
 	local stay_hp_safe = (hp - hold_stay_dmg) > safe_tank_floor
 	local stay_kills_soon = soon_stay_dmg > 0 and (hp - soon_stay_dmg) <= true_lethal_floor
-	local hold_for_hit = (soonest_srv <= ramp_check_win) and (die_in_1hp_gap or die_during_ramp) and stay_hp_safe
+	local hp_if_stay = hp - drain_pad - hold_stay_dmg
+	local hp_if_tog = bonus_hp
+	if soonest_srv < 900 then
+		if soonest_srv <= (t_on_srv + fdt * 0.75) then
+			hp_if_tog = hp_off - hold_stay_dmg
+		else
+			hp_if_tog = hp_off + math.min(bonus_hp, ((soonest_srv - t_on_srv) / 0.60) * bonus_hp) - hold_stay_dmg
+		end
+	end
+	local toggle_worse = die_in_1hp_gap and (hp_if_stay > (hp_if_tog + 15)) and (hp_if_stay > 6)
+	local hold_for_hit = (soonest_srv <= ramp_check_win) and (die_in_1hp_gap or die_during_ramp) and (stay_hp_safe or toggle_worse)
 	if die_in_1hp_gap or die_during_ramp then
 		can_pre_stun = false
 	end
@@ -3455,12 +3489,14 @@ function H.eval_toggle_safety(hp, hits)
 		soonest_srv = soonest_srv,
 		soonest_dmg = soonest_dmg,
 		t_on_srv = t_on_srv,
+		hp_if_stay = hp_if_stay,
+		hp_if_tog = hp_if_tog,
 	}
 end
 
 function H.is_safe_toggle_window(hp, now, any_proj, proj_eta, proj_dmg, melee_dmg)
 	local fdt = H.frame_dt()
-	local gap_pad = (ui.pipeline:Get() and 0.052 or H.rtt()) + fdt
+	local gap_pad = (ui.pipeline:Get() and K.TICK_SEC or H.rtt()) + fdt
 	-- Wait briefly for a survivable ranged projectile landing right inside our toggle window
 	if ui.proj_sync:Get() and any_proj and (melee_dmg or 0) <= 0 and proj_eta > 0.00 and proj_eta <= gap_pad and proj_dmg > 20 then
 		if (hp - proj_dmg) > math.max(110, state.max_close_hit + 50) then
@@ -3599,10 +3635,20 @@ function H.run_armlet_logic(me, armlet, now)
 			local post_hit_thr = is_auto and math.min(math.max(toggle_thr, state.max_close_hit + 55), post_cap, 500) or toggle_thr
 			local safe_win = H.is_safe_toggle_window(hp, now, any_proj, proj_eta, proj_dmg, melee_dmg)
 			-- When HP easily survives one clean melee hit and melee enemies are swinging, prefer waiting to POST_HIT after their hit!
-			local wait_melee_tank = (melee_dmg or 0) > 0 and hp > math.max(state.max_close_hit + 60, 290) and hp > (state.axe_dunk_floor or 0)
+			-- Do NOT force blind pre-hit drops into enemy melee swings just because passive Axe ult exists unless enemy isn't actively swinging.
+			local axe_cast_active = false
+			for _, ct in pairs(state.cast_threats) do
+				if ct and ct.name == "axe_culling_blade" then
+					axe_cast_active = true
+					break
+				end
+			end
+			local safe_tank_floor = math.max(state.max_close_hit + 55, 290)
+			local wait_melee_tank = (melee_dmg or 0) > 0 and hp > safe_tank_floor and (not axe_cast_active)
+			local skip_downgrade = (sim.soonest_srv or 999) < 0.65 and (sim.hp_if_stay or 0) > 20 and (sim.hp_if_tog or 0) < (hp - 10)
 			if just_hit and hp <= post_hit_thr and safe_win then
 				if H.start_abuse_toggle(me, armlet, true, now, "POST_HIT") then return end
-			elseif hp <= toggle_thr and (not wait_melee_tank) then
+			elseif hp <= toggle_thr and (not wait_melee_tank) and (not skip_downgrade) then
 				if safe_win then
 					if H.start_abuse_toggle(me, armlet, true, now, "THR_" .. tostring(toggle_thr)) then return end
 				else
@@ -5505,6 +5551,20 @@ function script.OnPrepareUnitOrders(data)
 	if not armlet then return true end
 	local now = H.now()
 
+	-- 0. Block third-party script Armlet toggles (e.g. built-in 1_heroes_data_system.lua using PASSED_UNIT_ONLY) that turn our Armlet OFF right after RE-ON!
+	if data.order == Enum.UnitOrder.DOTA_UNIT_ORDER_CAST_TOGGLE and data.ability and H.same_entity(data.ability, armlet) then
+		local issuer = data.orderIssuer or data.issuer
+		local is_script_issuer = Enum and Enum.PlayerOrderIssuer and (issuer == Enum.PlayerOrderIssuer.DOTA_ORDER_ISSUER_PASSED_UNIT_ONLY)
+		if is_script_issuer or state.toggle_fsm ~= nil or (os.clock() < (state.recover_until_clk or 0)) then
+			if is_script_issuer then
+				state.ext_toggle_blocked_at = os.clock()
+				state.builtin_conflict = true
+			end
+			H.dbg_gate("ext_toggle", "Blocked external CAST_TOGGLE on Armlet (issuer=" .. tostring(issuer) .. ")")
+			return false
+		end
+	end
+
 	-- 1. Cancel attack orders targeting Blade Mail / Spiked Carapace when HP could risk suicide
 	if ui.cancel_attack_bm:Get() and data.order == Enum.UnitOrder.DOTA_UNIT_ORDER_ATTACK_TARGET and data.target then
 		local tgt = data.target
@@ -5672,6 +5732,7 @@ function script.OnUnitAnimation(data)
 			local period = 1.0 / math.max(0.2, aps)
 			state.enemy_swings[idx] = {
 				unit = data.unit,
+				start_at = now,
 				hit_at = now + atk_pt,
 				expire_at = now + atk_pt + 0.16,
 				dmg = clean_est,

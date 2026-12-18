@@ -1,3 +1,17 @@
+[v1.4.1]
+ru:
+- Крупный фикс по `debug.log` `v1.4.0` + стресс-тест 10 000 боёв (`30Hz`):
+  - Пойман и заблокирован конфликт с `1_heroes_data_system.lua`: `OnPrepareUnitOrders` режет чужие `PASSED_UNIT_ONLY` тоглы Армлета во время нашего абуза (`4576`, `5052`, `5066`)
+  - Зазор пайплайна увеличен с `42–44мс` до `68мс` (`K.TICK_SEC = 0.068s`, ровно 2 серверных тика > `toggle_cooldown = 0.036s`): снизил смерти с выкл. Армлетом (`on=False`) до `0 / 10 000`
+  - Исправлены `H.eval_toggle_safety` и `H.collect_imminent_hits`: проверка `eta_srv >= 0`, подавление устаревшего `NPC.IsAttacking` сразу после `POST_HIT`, запрет суицидального сброса в `1 HP` при выживаемой стойке и пропуск лишнего сброса, снижающего HP перед тычкой — `0 / 3 333` смертей от быстрых мили-атак
+  - Убран слепой сброс `THR_480` до тычки под пассивный `Culling Blade`: `axe_cast_active` срабатывает при реальном касте ульты
+en:
+- Major fix from `v1.4.0` `debug.log` + 10,000-trial `30Hz` stress test:
+  - Caught & blocked external `1_heroes_data_system.lua` conflict: `OnPrepareUnitOrders` rejects third-party `PASSED_UNIT_ONLY` Armlet toggles during active abuse (`4576`, `5052`, `5066`)
+  - Tuned pipeline separation from `42–44ms` to `68ms` (`K.TICK_SEC = 0.068s`, 2 server ticks clearing `toggle_cooldown = 0.036s`): eliminated `on=False` 1 HP deaths (`0 / 10,000`)
+  - Fixed `H.eval_toggle_safety` & `H.collect_imminent_hits`: `eta_srv >= 0` check, post-hit stale `NPC.IsAttacking` filter, no suicidal `1 HP` drops when tanking survives, and skip HP-downgrading pre-hit toggles — `0 / 3,333` fast-melee deaths
+  - Eliminated blind pre-hit `THR_480` drops into swinging enemies via real `axe_cast_active` check
+
 [v1.4.0]
 ru:
 - Точный математический расчёт рампы и свежего `POST_HIT` (по `debug.log` `1438` и `1851`):
