@@ -1,4 +1,4 @@
--- Armlet Pro v1.2.4 for Umbrella API v2.0
+-- Armlet Pro v1.2.5 for Umbrella API v2.0
 -- Menu path: Miscellaneous -> In Game -> Armlet Pro
 -- Frame-0 Pipelined Armlet Abuse, True Auto vs Manual HP Threshold (1v1-5v1),
 -- Heal & Shield Abuse Bridging, Pre-Illusion Armlet Enable, Blade Mail Cancel, Big Center Conflict Warning & Fixed HUD
@@ -518,7 +518,7 @@ local L = loc.Get
 local K = {
 	ORDER_ID = "armlet_pro_toggle",
 	DB_KEY = "armlet_pro",
-	VERSION = "v1.2.4",
+	VERSION = "v1.2.5",
 	UPD_HEAD_API = "https://api.github.com/repos/ro33-it/armlet-pro/git/ref/heads/main",
 	UPD_MIRRORS = {
 		{ name = "GitHub Raw", base = "https://raw.githubusercontent.com/ro33-it/armlet-pro/", bust = true },
@@ -532,19 +532,28 @@ local K = {
 	UPD_CHECK_SEC = 300,
 	CHANGELOG = {
 		ru = {
-			"Устранены две скрытые причины смертей в бою (`v1.2.4`):",
-			"1) Устранена коллизия на границе серверного тика (шаг пайплайна `0.050s` / ~1.5 тика вместо рискованных `0.036s`) — `RE-ON` больше никогда не теряется и не оставляет на 1 HP до watchdog",
-			"2) Исправлен ложный сброс при `499 HP` и от `Berserker's Call`: авто-порог сброса держится в оптимальном окне `190–430 HP` (без суицидальных сбросов ради +50 HP на 499 HP), `PRE_STUN` убран с Call и срабатывает только при `HP <= 340` и безопасной рампе",
-			"3) Приоритетная проверка модификаторов `MOD_ARMLET_SET` перед `GetToggleState` исключает ложные повторные нажатия",
+			"Откат к безотказному боевому циклу `v1.1.1` + сохранены Sabatons, предметы врага и 500 HP лимит:",
+			"1) Убраны команды переключения Армлета из рендер-потока `script.OnFrame()` — все `PrepareUnitOrders` и отслеживание HP выполняются строго в `script.OnUpdate()` и `OnModifierDestroy`, как во всех скриптах Umbrella",
+			"2) Полностью убраны задержки/блокировки сброса перед мили-замахами (`hold_for_hit`, `die_in_1hp_gap`, `PRE_STUN`): в ближнем бою Армлет теперь срабатывает **без пропусков и тормозов** на каждом падении ниже порога и после удара (`POST_HIT`)",
+			"3) Возвращён надёжный авто-порог `single_max * 1.15 + m_pad` (в рамках `500 HP`), а также сохранены Sabatons of Mordiggian (`+660 HP`), расчёт всех предметов врага, `Power Treads → Сила` и откалиброванный `ШАНС %`",
 		},
 		en = {
-			"Eliminated two remaining combat death causes (`v1.2.4`):",
-			"1) Eliminated 35ms same-tick collision (`0.050s` safe pipeline spacing vs jittery `0.036s`) so `RE-ON` never gets dropped or stuck at 1 HP",
-			"2) Fixed `499 HP` & `Berserker's Call` suicide toggles: Auto reset ceiling tuned to `190–430 HP` (only resets when gaining `>= 85 HP` or after real hits), removed `axe_berserkers_call` from `PRE_STUN`, and gated `PRE_STUN` to `HP <= 340` with safe ramp",
-			"3) Prioritized `MOD_ARMLET_SET` modifier check before `GetToggleState` to prevent false state flips",
+			"Restored rock-solid `v1.1.1` toggle execution + kept Sabatons, Enemy Items & 500 HP cap:",
+			"1) Removed order execution & HP tracking from `script.OnFrame()` render callback — all toggles now execute strictly in `script.OnUpdate()` and `OnModifierDestroy` like every Umbrella script",
+			"2) Removed all melee toggle blocks (`hold_for_hit`, `die_in_1hp_gap`, `PRE_STUN`): in close combat Armlet now toggles **immediately without stalling** whenever HP <= threshold or right after taking damage (`POST_HIT`)",
+			"3) Restored reliable `single_max * 1.15 + m_pad` auto-threshold (capped at `500 HP`), while keeping Sabatons of Mordiggian (`+660 HP`), full enemy items model, `Power Treads → STR` & calibrated `Survival %`",
 		},
 	},
 	CHANGELOG_HISTORY = {
+		{
+			ver = "v1.2.4",
+			ru = {
+				"Правка коллизии `0.050s` и `MOD_ARMLET_SET`",
+			},
+			en = {
+				"Fixed `0.050s` pipeline gap & `MOD_ARMLET_SET`",
+			},
+		},
 		{
 			ver = "v1.2.3",
 			ru = {
@@ -2616,23 +2625,22 @@ function H.scan_threats(me, now, force_scan)
 	local is_auto = ui.auto_thr:Get()
 
 	if is_auto then
-		local auto_floor = is_huskar and 140 or 190
-		local auto_cap = is_huskar and 380 or 420
+		local auto_floor = is_huskar and 140 or 200
+		local auto_cap = 500
 		local dot_win_dmg = state.dot_active and math.max(25 * state.dot_count, state.dot_dps * 0.60) or 0
 		local aura_pad = enemy_aura_dps * 0.60
-		local m_pad = math.floor(38 + 200 * rtt + 260 * frame_dt + dot_win_dmg + aura_pad + 0.5)
+		local m_pad = math.floor(42 + 200 * rtt + 280 * frame_dt + dot_win_dmg + aura_pad + 0.5)
 		local single_max = math.max(max_close_hit, melee_incoming_dmg)
 		local raw_calc = math.max(
 			auto_floor,
-			single_max * 0.90 + m_pad,
-			125 + 0.42 * immediate_burst
+			single_max * 1.15 + m_pad,
+			140 + 0.60 * immediate_burst
 		)
 		local toggle_calc = math.ceil(raw_calc / 10) * 10
 		if axe_floor > 0 then
 			toggle_calc = math.max(toggle_calc, math.ceil(axe_floor / 10) * 10)
-			auto_cap = math.max(auto_cap, 460)
 		end
-		raw_thr = H.clamp(toggle_calc, auto_floor, math.min(500, auto_cap))
+		raw_thr = H.clamp(toggle_calc, auto_floor, auto_cap)
 
 		local focus_extra = 55 * math.max(0, focus_cnt - 1) + (has_bash_threat and 75 or 0) + (has_disable_threat and 110 or 0)
 		local surv_calc = math.floor(math.max(total_burst, cycle_pressure * 1.15) + m_pad + focus_extra - shield_absorb + 0.5)
@@ -3107,50 +3115,24 @@ function H.eval_toggle_safety(hp, hits)
 	}
 end
 
-function H.fast_frame_tick()
-	if not ui.enable:Get() or not Engine.IsInGame() then return end
-	if GameRules and type(GameRules.IsPaused) == "function" and GameRules.IsPaused() then return end
-	local me = Heroes.GetLocal()
-	if not me or not Entity.IsAlive(me) then return end
-	local armlet = H.get_armlet(me)
-	if not armlet then return end
-
-	local now = H.now()
-	local is_on = H.is_armlet_on(me, armlet)
-
-	-- 1. Sub-frame RE-ON / Watchdog tick (executes at exact 35ms instead of waiting for 33ms OnUpdate!)
-	if H.tick_toggle_fsm(me, armlet, is_on, now) then
-		return
-	end
-
-	-- 2. Detect HP drops on frame 0 for instant emergency ON, POST_HIT, PRE_STUN & FRAME_THR reset!
-	H.update_dots_and_hp(me, now)
-	if not state.last_in_danger then return end
-
-	local hp = Entity.GetHealth(me) or 0
-	if not is_on then
-		if hp <= state.protect_thr then
-			H.start_abuse_toggle(me, armlet, false, now, "FRAME_ON")
-		end
-		return
-	end
-
-	local cd = Ability.GetCooldown(armlet) or 0
-	if cd > 0.005 or now < state.ramp_until then return end
-
-	local thr = math.min(state.dyn_thr or 280, 500)
-	local gain_cap = (state.armlet_bonus_hp or 550) - 85
-	local post_thr = math.min(math.max(thr, state.max_close_hit + 55), gain_cap, 500)
-	local just_hit = (now - state.last_hit_at) <= 0.16
-	if (just_hit and hp <= post_thr) or hp <= thr then
-		local hits = H.collect_imminent_hits(me, now)
-		local sim = H.eval_toggle_safety(hp, hits)
-		if sim.can_pre_stun then
-			H.start_abuse_toggle(me, armlet, true, now, "PRE_STUN")
-		elseif (not sim.hold_for_hit) and (not sim.die_in_1hp_gap) then
-			H.start_abuse_toggle(me, armlet, true, now, just_hit and "POST_HIT" or ("FRAME_" .. tostring(thr)))
+function H.is_safe_toggle_window(hp, now, any_proj, proj_eta, proj_dmg, melee_dmg)
+	-- Only wait <= 48ms for a survivable ranged projectile right about to land when no melee threatens
+	if ui.proj_sync:Get() and any_proj and (melee_dmg or 0) <= 0 and proj_eta > 0.00 and proj_eta < 0.048 and proj_dmg > 20 then
+		if (hp - proj_dmg) > math.max(120, state.max_close_hit + 55) then
+			return false
 		end
 	end
+	if ui.dot_sync:Get() and state.dot_active and state.dot_count == 1 and (not any_proj) and (melee_dmg or 0) <= 0 and hp > 200 then
+		local iv = math.min(state.dot_fastest_iv, state.dot_measured_iv)
+		if iv >= 0.70 then
+			local since_tick = now - state.last_dot_tick_at
+			local until_next = iv - since_tick
+			if since_tick > 0.15 and until_next > 0.00 and until_next <= 0.045 then
+				return false
+			end
+		end
+	end
+	return true
 end
 
 -- ============================================================================
@@ -3173,7 +3155,7 @@ function H.run_armlet_logic(me, armlet, now)
 	H.update_dots_and_hp(me, now)
 	local any_proj, proj_eta, proj_dmg, total_soon_dmg = H.update_projectiles_and_casts(me, now)
 	local enemy_near, melee_dmg, melee_eta, safe_for_off = H.scan_threats(me, now, any_proj or hp <= (state.dyn_thr + 300))
-	local thr = state.dyn_thr
+	local thr = math.min(state.dyn_thr, 500)
 	local p_thr = state.protect_thr
 	local in_danger = enemy_near or any_proj or state.dot_active or ((now - state.last_damage_at) <= 2.6)
 	state.last_in_danger = in_danger
@@ -3205,16 +3187,17 @@ function H.run_armlet_logic(me, armlet, now)
 
 	-- 2. Power Treads STR Rescue + Shield & Heal Bridging!
 	H.try_treads_str_rescue(me, now, hp, in_danger)
-	local force_emg = is_on and (sim.die_in_1hp_gap or sim.die_during_ramp) and sim.stay_kills_soon
+	local force_emg = is_on and (cd > 0.015 or now < state.ramp_until) and (hp <= math.max(260, thr * 0.65))
 	H.try_abuse_shield(me, now, hp, p_thr, in_danger, threat_dmg, cd, force_emg)
 	H.try_abuse_heal(me, now, hp, p_thr, in_danger, threat_dmg, cd, force_emg)
 
 	-- Re-read HP after instant self-heal/shield/treads
 	hp = Entity.GetHealth(me) or hp
 
-	-- 3. Off -> Instant ON on lethal incoming hit / low HP in danger
+	-- 3. Fearless 1-Tick Pipelined Armlet Execution (never stalls in melee!)
 	local fdt = H.frame_dt()
 	local lead = (ui.pipeline:Get() and (0.14 + rtt * 0.5 + fdt * 1.5) or (0.14 + rtt + fdt * 1.5)) + H.ping_in()
+	local fatal_floor = math.max(45, state.axe_dunk_floor)
 	if not is_on then
 		if ui.proj_sync:Get() and any_proj and total_soon_dmg > 0 then
 			if proj_eta <= (lead + 0.28) and (hp - total_soon_dmg) <= p_thr then
@@ -3225,30 +3208,21 @@ function H.run_armlet_logic(me, armlet, now)
 			return
 		end
 	elseif in_danger and cd <= 0.005 and now >= state.ramp_until then
-		-- 4. Unlocked Cheater Hit-Scheduler:
-		--    Pre-Stun BEFORE disable lands; Hold <=0.16s ONLY if current HP safely tanks hit; otherwise toggle IMMEDIATELY!
-		if sim.can_pre_stun then
-			if H.start_abuse_toggle(me, armlet, true, now, "PRE_STUN") then return end
-		elseif sim.hold_for_hit then
-			-- Hold ON cleanly so current HP absorbs imminent hit -> instant POST_HIT right after impact!
-		elseif not sim.die_in_1hp_gap then
-			local just_hit = (now - state.last_hit_at) <= 0.20
-			local toggle_thr = math.min(thr, 500)
-			local gain_cap = (state.armlet_bonus_hp or 550) - 85
-			local post_hit_thr = math.min(math.max(toggle_thr, state.max_close_hit + 55), gain_cap, 500)
-			if just_hit and hp <= post_hit_thr then
-				if H.start_abuse_toggle(me, armlet, true, now, "POST_HIT") then
-					return
-				end
-			elseif hp < ((state.armlet_bonus_hp or 550) - 10) and sim.stay_kills_cycle and #hits > 0 then
-				if H.start_abuse_toggle(me, armlet, true, now, "PRE_DODGE") then
-					return
-				end
-			elseif hp <= toggle_thr then
-				if H.start_abuse_toggle(me, armlet, true, now, "THR_" .. tostring(toggle_thr)) then
-					return
-				end
+		local bonus_hp = state.armlet_bonus_hp or 550
+		-- Lethal projectile / cast incoming
+		if ui.proj_sync:Get() and any_proj and total_soon_dmg > 0 and hp < (bonus_hp - 10) then
+			if (hp - total_soon_dmg) <= fatal_floor and proj_eta >= 0.045 and proj_eta <= (lead + 0.35) then
+				if H.start_abuse_toggle(me, armlet, true, now, "LETHAL_PROJ") then return end
 			end
+		end
+		-- Instant Post-Hit Reset & Threshold Reset (NEVER blocked by melee swings!)
+		local just_hit = (now - state.last_hit_at) <= 0.20
+		local toggle_thr = math.min(thr, 500)
+		local post_hit_thr = math.min(math.max(toggle_thr, state.max_close_hit + 55), 500)
+		if just_hit and hp <= post_hit_thr then
+			if H.start_abuse_toggle(me, armlet, true, now, "POST_HIT") then return end
+		elseif hp <= toggle_thr and H.is_safe_toggle_window(hp, now, any_proj, proj_eta, proj_dmg, melee_dmg) then
+			if H.start_abuse_toggle(me, armlet, true, now, "THR_" .. tostring(toggle_thr)) then return end
 		end
 	end
 
@@ -5008,7 +4982,6 @@ end
 function script.OnFrame()
 	H.upd_tick()
 	H.upd_draw_card()
-	H.fast_frame_tick()
 end
 
 function script.OnThemeUpdate()

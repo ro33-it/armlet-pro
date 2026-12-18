@@ -1,3 +1,15 @@
+[v1.2.5]
+ru:
+- Возвращён безотказный боевой цикл `v1.1.1` без самоблокировок в ближнем бою:
+  - Убраны команды переключения и замер HP из рендер-потока `script.OnFrame()` — все действия выполняются строго в `script.OnUpdate()` и `OnModifierDestroy`
+  - Убраны блокировки/задержки `hold_for_hit`, `die_in_1hp_gap` и `PRE_STUN` в ближнем бою — при `HP <= порога` и `POST_HIT` Armlet переключается мгновенно без замираний
+  - Возвращена формула порога `single_max * 1.15 + m_pad` в рамках `500 HP`, с сохранением Sabatons of Mordiggian (`+660 HP`), расчёта предметов врага, `Power Treads → Сила` и `ШАНС %`
+en:
+- Restored rock-solid `v1.1.1` toggle execution without melee stalls:
+  - Moved all order execution & HP tracking out of `script.OnFrame()` strictly into `script.OnUpdate()` and `OnModifierDestroy`
+  - Removed melee stall gates (`hold_for_hit`, `die_in_1hp_gap`, `PRE_STUN`) — resets trigger immediately on `HP <= threshold` and `POST_HIT`
+  - Restored `single_max * 1.15 + m_pad` auto-threshold up to `500 HP` while keeping Sabatons of Mordiggian (`+660 HP`), Enemy Items calculation, `Power Treads → STR` & calibrated `Survival %`
+
 [v1.2.4]
 ru:
 - Устранены две скрытые причины смертей в бою:
