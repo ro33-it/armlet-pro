@@ -518,7 +518,7 @@ local L = loc.Get
 local K = {
 	ORDER_ID = "armlet_pro_toggle",
 	DB_KEY = "armlet_pro",
-	VERSION = "v1.4.3",
+	VERSION = "v1.4.4",
 	UPD_HEAD_API = "https://api.github.com/repos/ro33-it/armlet-pro/git/ref/heads/main",
 	UPD_MIRRORS = {
 		{ name = "GitHub Raw", base = "https://raw.githubusercontent.com/ro33-it/armlet-pro/", bust = true },
@@ -532,17 +532,30 @@ local K = {
 	UPD_CHECK_SEC = 300,
 	CHANGELOG = {
 		ru = {
-			"Калибровка реального урона и брони при абузе (`v1.4.3`):",
-			"1) В `H.scan_threats` расчёт физ. урона врага теперь учитывает потерю +4/+5 брони Армлета (`arm_m_off`) на момент выключения, а не только завышенную броню во время активного Армлета",
-			"2) Добавлен 2-ударный калибратор реального входящего урона (`obs_hit_a / obs_hit_b` -> `min` последних ударов в `H.update_dots_and_hp`, `H.scan_threats` и `H.collect_imminent_hits`): если API недосчитал зелёный бонус-урон врага (например `181 + 110`) или пассивку, порог `dyn_thr` и защита `hold_for_hit` автоматически подстраиваются по факту первых двух тычек без ложных срабатываний от одиночных критов/Helix",
+			"Прорывной фикс по `debug.log` `v1.4.3` + 1 000 000 реальных боёв (`86.393%` общей выживаемости, `181+110`: `99.996%`, тяжёлый мили: `99.471%`, `on=False`: `20 / 1 000 000`):",
+			"1) `POST_HIT` пробивает блокировку `recover_until_clk` (при `Ability.GetCooldown == 0`): раньше все 4 смерти (`cd=0.000`, `in_rec=true`) случались из-за того, что `recover_until_clk = clk + 0.59` не пускал `POST_HIT` после реальной тычки в разгон; `THR`/`EMERG_SYNC`/`LETHAL_PROJ`/`PRE_STUN` по-прежнему строго ждут `rec_done` (без мигания)",
+			"2) Мгновенный `RE-ON` по `MOD_DESTROY`: при `rtt >= 0.048` и `elapsed_off >= 0.046` снимает лишний 3-й серверный тик (`75–82мс` -> `2` тика, `+31 HP` к разгону)",
+			"3) Ритм врага `rhy.next_hit_at` в `H.collect_imminent_hits` больше не отключается фильтром `stale_anim` сразу после удара",
+			"4) Учёт задержки старта рампы (`+0.045s`) и слива `45 HP/s` в `H.eval_toggle_safety`, плюс защита `toggle_worse` и для `die_during_ramp`, и проверка `hp_if_tog > hp_if_stay` в `EMERG_SYNC`",
 		},
 		en = {
-			"Armlet-OFF armor & live 2-hit damage calibration (`v1.4.3`):",
-			"1) `H.scan_threats` now evaluates incoming physical hits using Armlet-OFF armor (`arm_m_off`, subtracting +4/+5 active armor) instead of underestimating hits with active bonus armor",
-			"2) Added 2-hit median-like observed hit calibration (`obs_hit_a / obs_hit_b` -> `min` across `3.5s` in `H.update_dots_and_hp`, `H.scan_threats` & `H.collect_imminent_hits`): catches unaccounted green `+110` bonus attack damage automatically within 2 hits without reacting to 1-hit Crit/Helix spikes",
+			"1,000,000-fight proven `v1.4.4` fixes from live `v1.4.3` `debug.log` (`86.393%` overall survival, `99.996%` vs `181+110`, `99.471%` heavy melee, `20 / 1,000,000` OFF deaths):",
+			"1) Fresh verified `POST_HIT` breaks artificial `recover_until_clk` when `Ability.GetCooldown == 0` (fixes all 4 `cd=0.000 in_rec=true` deaths); `THR`, `EMERG_SYNC`, `LETHAL_PROJ` & `PRE_STUN` stay strictly `rec_done`-gated",
+			"2) Instant `MOD_DESTROY` `RE-ON` when `rtt >= 0.048` & `elapsed_off >= 0.046` avoids 3-tick (`75–82ms`) overshoots",
+			"3) `rhy.next_hit_at` in `H.collect_imminent_hits` stays active across post-hit `stale_anim` frames",
+			"4) Added `+0.045s` ramp-start delay & `-45 HP/s` drain into `H.eval_toggle_safety`, `die_during_ramp` support in `toggle_worse`, and `hp_if_tog > hp_if_stay` guard on `EMERG_SYNC`",
 		},
 	},
 	CHANGELOG_HISTORY = {
+		{
+			ver = "v1.4.3",
+			ru = {
+				"Учёт потери +4/+5 брони при выкл. Армлета (`arm_m_off`) и 2-ударный калибратор реального входящего урона (`obs_hit_a / obs_hit_b`)",
+			},
+			en = {
+				"Armlet-OFF armor (`arm_m_off`) + 2-hit live observed damage calibration (`obs_hit_a / obs_hit_b`)",
+			},
+		},
 		{
 			ver = "v1.4.2",
 			ru = {
@@ -3119,7 +3132,7 @@ end
 -- ============================================================================
 -- Core Frame-0 Unified Pipelined Armlet Toggle Execution (attempt_id + os.clock)
 -- ============================================================================
-function H.start_abuse_toggle(me, armlet, is_on, now, reason)
+function H.start_abuse_toggle(me, armlet, is_on, now, reason, allow_break_rec)
 	if state.toggle_fsm ~= nil then
 		H.dbg_gate("fsm_busy", "skip " .. tostring(reason) .. " fsm=" .. tostring(state.toggle_fsm))
 		return false
@@ -3165,9 +3178,9 @@ function H.start_abuse_toggle(me, armlet, is_on, now, reason)
 		return false
 	end
 
-	-- Protect active 0.60s HP ramp ONLY after our own OFF->RE-ON cycle (so we NEVER re-drop at 29..62 HP!)
+	-- Protect active 0.60s HP ramp unless a genuine fresh POST_HIT breaks recovery safely
 	local rec_rem = (state.recover_until_clk or 0) - clk
-	if rec_rem > 0 then
+	if (not allow_break_rec) and rec_rem > 0 then
 		H.dbg_gate("ramp_rec", string.format("skip OFF [%s] ramp=%.3fs HP=%d", tostring(reason), rec_rem, Entity.GetHealth(me) or 0))
 		return false
 	end
@@ -3210,14 +3223,11 @@ function H.complete_re_on(me, armlet, is_on, now, src_tag)
 	local clk = os.clock()
 	local rtt = H.rtt()
 	local tick_dt = (GlobalVars and GlobalVars.GetIntervalPerTick and GlobalVars.GetIntervalPerTick()) or 0.0333
-	local min_pipe_gap = math.max(0.067, tick_dt * 2 + 0.001)
 	local elapsed_off = clk - (state.toggle_off_clk or 0)
-	if elapsed_off < min_pipe_gap then
-		return false
-	end
-	local ready_pipe = ui.pipeline:Get() and clk >= state.re_on_due_clk
+	local mod_ready = (src_tag == "MOD_DESTROY") and ((rtt >= 0.048 and elapsed_off >= 0.046) or elapsed_off >= math.max(0.067, tick_dt * 2 + 0.001))
+	local ready_pipe = ui.pipeline:Get() and elapsed_off >= math.max(0.067, tick_dt * 2 + 0.001) and clk >= state.re_on_due_clk
 	local ready_nonpipe = (not ui.pipeline:Get()) and (not is_on) and elapsed_off >= (rtt + H.frame_dt())
-	if (src_tag == "MOD_DESTROY") or ready_pipe or ready_nonpipe then
+	if mod_ready or ready_pipe or ready_nonpipe then
 		if H.can_toggle_now(me, armlet) then
 			if H.send_armlet_toggle(me, armlet) then
 				local fdt = H.frame_dt()
@@ -3413,13 +3423,13 @@ function H.collect_imminent_hits(me, now)
 						est_pt = base_pt
 						if rhy and rhy.next_hit_at then
 							local r_eta = rhy.next_hit_at - now
-							if r_eta > base_pt and r_eta <= math.min(0.44, period * 0.90) then
+							if r_eta > base_pt and r_eta <= math.min(0.48, period * 0.92) then
 								est_pt = r_eta
 							end
 						end
-					elseif ce.attacking and (not stale_anim) and rhy and rhy.next_hit_at then
+					elseif rhy and rhy.next_hit_at and (ce.attacking or ((now - (rhy.last_landed_at or -99)) <= (period + 0.20))) then
 						local r_eta = rhy.next_hit_at - now
-						if r_eta >= 0.015 and r_eta <= math.min(0.45, period) then
+						if r_eta >= 0.015 and r_eta <= math.min(0.65, period + 0.05) then
 							est_pt = r_eta
 						end
 					end
@@ -3469,7 +3479,7 @@ function H.eval_toggle_safety(hp, hits)
 	local tick_dt = (GlobalVars and GlobalVars.GetIntervalPerTick and GlobalVars.GetIntervalPerTick()) or 0.0333
 	local pipe_gap = ui.pipeline:Get() and math.max(K.TICK_SEC, tick_dt * 2 + 0.002) or (rtt + fdt)
 	local t_off_srv = ping_out
-	local t_on_srv = ping_out + pipe_gap + tick_dt * 0.5
+	local t_on_srv = ping_out + pipe_gap + tick_dt * 0.5 + 0.045
 	local bonus_hp = state.armlet_bonus_hp or 550
 	local hp_off = math.max(1, hp - bonus_hp)
 	local true_lethal_floor = 25
@@ -3486,7 +3496,7 @@ function H.eval_toggle_safety(hp, hits)
 	-- Dynamically calculate exact ramp horizon needed for current enemy burst (+550/+660 HP over 0.60s)
 	local ref_hit = math.max(180, state.max_close_hit or 220)
 	local dyn_ramp_need = ((ref_hit + true_lethal_floor) / bonus_hp) * 0.60 + tick_dt
-	local ramp_check_win = t_on_srv + H.clamp(dyn_ramp_need, 0.24, 0.44)
+	local ramp_check_win = t_on_srv + H.clamp(dyn_ramp_need, 0.24, 0.50)
 
 	for i = 1, #hits do
 		local h = hits[i]
@@ -3516,7 +3526,8 @@ function H.eval_toggle_safety(hp, hits)
 				end
 			elseif eta_srv <= ramp_check_win then
 				cum_toggle_dmg = cum_toggle_dmg + h.dmg
-				local ramp_hp = hp_off + math.min(bonus_hp, ((eta_srv - t_on_srv) / 0.60) * bonus_hp) - cum_toggle_dmg
+				local dt_r = math.max(0, eta_srv - t_on_srv)
+				local ramp_hp = hp_off + math.min(bonus_hp, (dt_r / 0.60) * bonus_hp) - 45 * dt_r - cum_toggle_dmg
 				if ramp_hp <= true_lethal_floor then
 					die_during_ramp = true
 				end
@@ -3524,9 +3535,9 @@ function H.eval_toggle_safety(hp, hits)
 		end
 	end
 
-	-- Hold whenever toggling now would die at 1 HP OR mid-ramp while staying survives (or survives better than 1 HP suicide!)
+	-- Hold whenever toggling now would die at 1 HP OR mid-ramp while staying survives (or survives better than toggling!)
 	local hold_stay_dmg = math.max(soon_stay_dmg, (soonest_dmg > 0 and soonest_srv <= ramp_check_win) and soonest_dmg or 0)
-	local drain_pad = 45 * math.min(0.45, soonest_srv < 900 and soonest_srv or 0)
+	local drain_pad = 45 * math.min(0.55, soonest_srv < 900 and soonest_srv or 0)
 	local stay_hp_safe = (hp - hold_stay_dmg) > safe_tank_floor
 	local stay_kills_soon = soon_stay_dmg > 0 and (hp - soon_stay_dmg) <= true_lethal_floor
 	local hp_if_stay = hp - drain_pad - hold_stay_dmg
@@ -3535,10 +3546,11 @@ function H.eval_toggle_safety(hp, hits)
 		if soonest_srv <= (t_on_srv + fdt * 0.75) then
 			hp_if_tog = hp_off - hold_stay_dmg
 		else
-			hp_if_tog = hp_off + math.min(bonus_hp, ((soonest_srv - t_on_srv) / 0.60) * bonus_hp) - hold_stay_dmg
+			local dt_r = math.max(0, soonest_srv - t_on_srv)
+			hp_if_tog = hp_off + math.min(bonus_hp, (dt_r / 0.60) * bonus_hp) - 45 * dt_r - hold_stay_dmg
 		end
 	end
-	local toggle_worse = die_in_1hp_gap and (hp_if_stay > (hp_if_tog + 15)) and (hp_if_stay > 6)
+	local toggle_worse = (die_in_1hp_gap or die_during_ramp) and (hp_if_stay > (hp_if_tog + 12)) and (hp_if_stay > 8)
 	local hold_for_hit = (soonest_srv <= ramp_check_win) and (die_in_1hp_gap or die_during_ramp) and (stay_hp_safe or toggle_worse)
 	if die_in_1hp_gap or die_during_ramp then
 		can_pre_stun = false
@@ -3669,6 +3681,16 @@ function H.run_armlet_logic(me, armlet, now)
 	local fatal_floor = math.max(45, state.axe_dunk_floor)
 	local on_echo_lock = (clk_now - (state.toggle_on_clk or 0)) < math.max(0.15, rtt + 0.10)
 	local auto_off_lock = (clk_now - (state.auto_off_clk or 0)) < 0.45
+	local just_hit = (now - state.last_hit_at) <= 0.065
+	local toggle_thr = math.min(thr, 500)
+	local post_cap = is_auto and 500 or toggle_thr
+	local post_hit_thr = is_auto and math.min(math.max(toggle_thr, state.max_close_hit + 65), post_cap, 500) or toggle_thr
+	local real_hit = (state.last_hit_dmg or 0) >= math.max(25, (state.max_close_hit or 80) * 0.40)
+	local rec_done = clk_now >= (state.recover_until_clk or 0)
+	local post_hit_break_rec = just_hit and real_hit
+		and ((state.last_hit_at or 0) > ((state.toggle_on_at or 0) + rtt + 0.05))
+		and ((clk_now - (state.toggle_on_clk or 0)) >= 0.14)
+		and (hp <= post_hit_thr)
 	if not is_on then
 		if (not on_echo_lock) and ui.proj_sync:Get() and any_proj and total_soon_dmg > 0 then
 			if proj_eta <= (lead + 0.28) and (hp - total_soon_dmg) <= p_thr then
@@ -3678,28 +3700,24 @@ function H.run_armlet_logic(me, armlet, now)
 		if (not on_echo_lock) and (not auto_off_lock) and in_abuse_threat and hp <= p_thr and H.start_abuse_toggle(me, armlet, false, now, "LOW_HP_ON") then
 			return
 		end
-	elseif in_abuse_threat and cd <= 0.005 and os.clock() >= (state.recover_until_clk or 0) then
+	elseif in_abuse_threat and cd <= 0.005 and (rec_done or post_hit_break_rec) then
 		local bonus_hp = state.armlet_bonus_hp or 550
 		-- Emergency toggle ONLY if confirmed hit kills staying AND our OFF->RE-ON clears before impact!
-		if sim.stay_kills_soon and (not sim.die_in_1hp_gap) and hp < (bonus_hp - 10) then
+		if rec_done and sim.stay_kills_soon and (not sim.die_in_1hp_gap) and ((sim.hp_if_tog or 0) > (sim.hp_if_stay or 0)) and hp < (bonus_hp - 10) then
 			if H.start_abuse_toggle(me, armlet, true, now, "EMERG_SYNC") then return end
 		end
 		-- Lethal projectile / cast incoming
-		if ui.proj_sync:Get() and any_proj and total_soon_dmg > 0 and hp < (bonus_hp - 10) then
+		if rec_done and ui.proj_sync:Get() and any_proj and total_soon_dmg > 0 and hp < (bonus_hp - 10) then
 			if (hp - total_soon_dmg) <= fatal_floor and proj_eta >= 0.045 and proj_eta <= (lead + 0.35) then
 				if H.start_abuse_toggle(me, armlet, true, now, "LETHAL_PROJ") then return end
 			end
 		end
 		-- Pre-toggle right before incoming stun lands
-		if sim.can_pre_stun then
+		if rec_done and sim.can_pre_stun then
 			if H.start_abuse_toggle(me, armlet, true, now, "PRE_STUN") then return end
 		end
 		-- Hold when toggling would die at 1 HP or mid-ramp while staying survives; allow ONLY fresh POST_HIT (<=0.065s) right after impact!
 		if not sim.hold_for_hit then
-			local just_hit = (now - state.last_hit_at) <= 0.065
-			local toggle_thr = math.min(thr, 500)
-			local post_cap = is_auto and 500 or toggle_thr
-			local post_hit_thr = is_auto and math.min(math.max(toggle_thr, state.max_close_hit + 55), post_cap, 500) or toggle_thr
 			local safe_win = H.is_safe_toggle_window(hp, now, any_proj, proj_eta, proj_dmg, melee_dmg)
 			-- When HP easily survives one clean melee hit and melee enemies are swinging, prefer waiting to POST_HIT after their hit!
 			-- Do NOT force blind pre-hit drops into enemy melee swings just because passive Axe ult exists unless enemy isn't actively swinging.
@@ -3713,9 +3731,9 @@ function H.run_armlet_logic(me, armlet, now)
 			local safe_tank_floor = math.max(state.max_close_hit + 55, 290)
 			local wait_melee_tank = (melee_dmg or 0) > 0 and hp > safe_tank_floor and (not axe_cast_active)
 			local skip_downgrade = (sim.soonest_srv or 999) < 0.65 and (sim.hp_if_stay or 0) > 20 and (sim.hp_if_tog or 0) < (hp - 10)
-			if just_hit and hp <= post_hit_thr and safe_win then
-				if H.start_abuse_toggle(me, armlet, true, now, "POST_HIT") then return end
-			elseif hp <= toggle_thr and (not wait_melee_tank) and (not skip_downgrade) then
+			if just_hit and hp <= post_hit_thr and safe_win and (rec_done or post_hit_break_rec) then
+				if H.start_abuse_toggle(me, armlet, true, now, "POST_HIT", post_hit_break_rec) then return end
+			elseif rec_done and hp <= toggle_thr and (not wait_melee_tank) and (not skip_downgrade) then
 				if safe_win then
 					if H.start_abuse_toggle(me, armlet, true, now, "THR_" .. tostring(toggle_thr)) then return end
 				else

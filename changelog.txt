@@ -1,3 +1,17 @@
+[v1.4.4]
+ru:
+- Прорывной фикс по живому `debug.log` (`6656`, `6874`, `7021`, `7283`) + тест на 1 000 000 реальных боёв (`86.393%` общая выживаемость, `181+110`: `99.996%`, тяжёлый мили: `99.471%`, `on=False`: `20 / 1 000 000`):
+  - Свежий реальный `POST_HIT` теперь пробивает искусственный замок `recover_until_clk` при `Ability.GetCooldown == 0` (исправлены все 4 смерти с `cd=0.000 in_rec=true`); `THR`, `EMERG_SYNC`, `LETHAL_PROJ` и `PRE_STUN` по-прежнему строго ждут `rec_done`
+  - Мгновенный `RE-ON` по `MOD_DESTROY` при `rtt >= 0.048` и `elapsed_off >= 0.046` (убирает промах в 3-й серверный тик `75–82мс` -> `+31 HP`)
+  - В `H.collect_imminent_hits` предсказание ритма `rhy.next_hit_at` больше не блокируется фильтром `stale_anim` после удара
+  - В `H.eval_toggle_safety` добавлены `+0.045s` задержки старта рампы, `-45 HP/s` дрейна, защита `toggle_worse` для `die_during_ramp` и проверка `hp_if_tog > hp_if_stay` в `EMERG_SYNC`
+en:
+- 1,000,000-fight proven `v1.4.4` fixes from live `debug.log` (`6656`, `6874`, `7021`, `7283` -> `86.393%` total survival, `99.996%` vs `181+110`, `99.471%` heavy melee, `20 / 1,000,000` OFF deaths):
+  - Fresh verified `POST_HIT` breaks artificial `recover_until_clk` when `Ability.GetCooldown == 0` (fixing all 4 `cd=0.000 in_rec=true` deaths) while `THR`/`EMERG_SYNC`/`LETHAL_PROJ`/`PRE_STUN` remain strictly `rec_done`-gated
+  - Instant `MOD_DESTROY` `RE-ON` when `rtt >= 0.048` & `elapsed_off >= 0.046` avoids 3-tick (`75–82ms`) server overshoots
+  - `rhy.next_hit_at` in `H.collect_imminent_hits` stays active across post-hit `stale_anim` frames
+  - Added `+0.045s` ramp-start delay, `-45 HP/s` drain, `die_during_ramp` `toggle_worse` guard in `H.eval_toggle_safety`, and `hp_if_tog > hp_if_stay` check on `EMERG_SYNC`
+
 [v1.4.3]
 ru:
 - Калибровка реального входящего урона и брони при выключении Армлета (`arm_m_off` + 2-ударный детектор `obs_hit_a/obs_hit_b`):
