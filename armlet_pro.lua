@@ -1,4 +1,4 @@
--- Armlet Pro v1.2.5 for Umbrella API v2.0
+-- Armlet Pro v1.2.6 for Umbrella API v2.0
 -- Menu path: Miscellaneous -> In Game -> Armlet Pro
 -- Frame-0 Pipelined Armlet Abuse, True Auto vs Manual HP Threshold (1v1-5v1),
 -- Heal & Shield Abuse Bridging, Pre-Illusion Armlet Enable, Blade Mail Cancel, Big Center Conflict Warning & Fixed HUD
@@ -518,7 +518,7 @@ local L = loc.Get
 local K = {
 	ORDER_ID = "armlet_pro_toggle",
 	DB_KEY = "armlet_pro",
-	VERSION = "v1.2.5",
+	VERSION = "v1.2.6",
 	UPD_HEAD_API = "https://api.github.com/repos/ro33-it/armlet-pro/git/ref/heads/main",
 	UPD_MIRRORS = {
 		{ name = "GitHub Raw", base = "https://raw.githubusercontent.com/ro33-it/armlet-pro/", bust = true },
@@ -532,19 +532,28 @@ local K = {
 	UPD_CHECK_SEC = 300,
 	CHANGELOG = {
 		ru = {
-			"Откат к безотказному боевому циклу `v1.1.1` + сохранены Sabatons, предметы врага и 500 HP лимит:",
-			"1) Убраны команды переключения Армлета из рендер-потока `script.OnFrame()` — все `PrepareUnitOrders` и отслеживание HP выполняются строго в `script.OnUpdate()` и `OnModifierDestroy`, как во всех скриптах Umbrella",
-			"2) Полностью убраны задержки/блокировки сброса перед мили-замахами (`hold_for_hit`, `die_in_1hp_gap`, `PRE_STUN`): в ближнем бою Армлет теперь срабатывает **без пропусков и тормозов** на каждом падении ниже порога и после удара (`POST_HIT`)",
-			"3) Возвращён надёжный авто-порог `single_max * 1.15 + m_pad` (в рамках `500 HP`), а также сохранены Sabatons of Mordiggian (`+660 HP`), расчёт всех предметов врага, `Power Treads → Сила` и откалиброванный `ШАНС %`",
+			"Фикс смерти на 2-м ударе (`v1.2.6`):",
+			"1) Исправлен тайминг 1-тик пайплайна в `OnUpdate`: `re_on_due_clk` ставится на `0.026s`, поэтому `RE-ON` стабильно уходит ровно на следующем тике игры (`33.3 мс`) вместо пропуска на `67–100 мс`; добавлена защита `< 0.026s` в `OnModifierDestroy` для Demo/низкого пинга",
+			"2) Исправлены `auto_thr` и `POST_HIT` перед 2-й тычкой: авто-порог не задирается на `480–500 HP` (держится в окне `200–360 HP`, `380` против Акса), чтобы при `500 HP` герой сначала **пережил** удар (`500 -> 200 HP`) и сбросил сразу ПОСЛЕ него, а не падал на `1 HP` до удара",
+			"3) Убрана лишняя задержка `ramp_until` после окончания реального КД Армлета (`cd <= 0.005`), чтобы 2-й сброс происходил мгновенно по готовности КД",
 		},
 		en = {
-			"Restored rock-solid `v1.1.1` toggle execution + kept Sabatons, Enemy Items & 500 HP cap:",
-			"1) Removed order execution & HP tracking from `script.OnFrame()` render callback — all toggles now execute strictly in `script.OnUpdate()` and `OnModifierDestroy` like every Umbrella script",
-			"2) Removed all melee toggle blocks (`hold_for_hit`, `die_in_1hp_gap`, `PRE_STUN`): in close combat Armlet now toggles **immediately without stalling** whenever HP <= threshold or right after taking damage (`POST_HIT`)",
-			"3) Restored reliable `single_max * 1.15 + m_pad` auto-threshold (capped at `500 HP`), while keeping Sabatons of Mordiggian (`+660 HP`), full enemy items model, `Power Treads → STR` & calibrated `Survival %`",
+			"Fixed dying on the 2nd hit (`v1.2.6`):",
+			"1) Fixed 1-tick `OnUpdate` cadence: `re_on_due_clk` set to `0.026s` so `RE-ON` always fires on the exact next `33.3ms` tick instead of slipping to `67–100ms`, plus `< 0.026s` same-tick guard inside `OnModifierDestroy` for Demo/low-ping",
+			"2) Tuned Auto reset & `POST_HIT` ceiling (`200–360 HP`, `380` vs Axe) so at `~500 HP` you **tank** Hit #2 cleanly (`500 -> 200 HP`) and reset right AFTER it instead of dropping to `1 HP` right before Hit #2",
+			"3) Removed stale `ramp_until` delay after real Armlet cooldown finishes (`cd <= 0.005`) for instant Toggle #2 execution",
 		},
 	},
 	CHANGELOG_HISTORY = {
+		{
+			ver = "v1.2.5",
+			ru = {
+				"Убран вызов приказов из `OnFrame()` и блокировки `hold_for_hit`",
+			},
+			en = {
+				"Moved toggles out of `OnFrame()` and removed melee `hold_for_hit` stalls",
+			},
+		},
 		{
 			ver = "v1.2.4",
 			ru = {
@@ -741,8 +750,8 @@ local K = {
 		modifier_item_mordiggians_oath = true,
 	},
 	ICON_ARMLET = "panorama/images/items/armlet_png.vtex_c",
-	TICK_SEC = 0.050, -- safe 1.5-tick gap so OFF & RE-ON never collide into the same 33ms server tick
-	RAMP_TIME = 0.55, -- real gate is Ability.GetCooldown(armlet) <= 0.005; RAMP_TIME is -wtf safety backup
+	TICK_SEC = 0.026, -- fires reliably on the exact next 33.3ms OnUpdate tick (1 server tick at 1 HP)
+	RAMP_TIME = 0.25, -- short echo guard until server starts 0.60s cooldown; Ability.GetCooldown is real gate
 	ABUSE_RECOVER = 0.60,
 	DMG_KEYS = {
 		"damage", "base_damage", "max_damage", "damage_max", "impact_damage",
@@ -2626,21 +2635,22 @@ function H.scan_threats(me, now, force_scan)
 
 	if is_auto then
 		local auto_floor = is_huskar and 140 or 200
-		local auto_cap = 500
-		local dot_win_dmg = state.dot_active and math.max(25 * state.dot_count, state.dot_dps * 0.60) or 0
-		local aura_pad = enemy_aura_dps * 0.60
-		local m_pad = math.floor(42 + 200 * rtt + 280 * frame_dt + dot_win_dmg + aura_pad + 0.5)
+		local auto_cap = is_huskar and 320 or 360
+		local dot_win_dmg = state.dot_active and math.max(25 * state.dot_count, state.dot_dps * 0.55) or 0
+		local aura_pad = enemy_aura_dps * 0.55
+		local m_pad = math.floor(35 + 160 * rtt + 220 * frame_dt + dot_win_dmg + aura_pad + 0.5)
 		local single_max = math.max(max_close_hit, melee_incoming_dmg)
 		local raw_calc = math.max(
 			auto_floor,
-			single_max * 1.15 + m_pad,
-			140 + 0.60 * immediate_burst
+			single_max * 0.85 + m_pad,
+			120 + 0.35 * immediate_burst
 		)
 		local toggle_calc = math.ceil(raw_calc / 10) * 10
 		if axe_floor > 0 then
-			toggle_calc = math.max(toggle_calc, math.ceil(axe_floor / 10) * 10)
+			toggle_calc = math.max(toggle_calc, math.ceil(math.min(390, axe_floor * 0.80) / 10) * 10)
+			auto_cap = math.max(auto_cap, 390)
 		end
-		raw_thr = H.clamp(toggle_calc, auto_floor, auto_cap)
+		raw_thr = H.clamp(toggle_calc, auto_floor, math.min(500, auto_cap))
 
 		local focus_extra = 55 * math.max(0, focus_cnt - 1) + (has_bash_threat and 75 or 0) + (has_disable_threat and 110 or 0)
 		local surv_calc = math.floor(math.max(total_burst, cycle_pressure * 1.15) + m_pad + focus_extra - shield_absorb + 0.5)
@@ -2871,8 +2881,7 @@ function H.start_abuse_toggle(me, armlet, is_on, now, reason)
 		state.toggle_fsm = "need_re_on"
 		state.toggle_off_at = now
 		state.toggle_off_clk = clk
-		local tick_dt = (GlobalVars and GlobalVars.GetIntervalPerTick and GlobalVars.GetIntervalPerTick()) or 0.0333
-		local pipe_gap = math.max(K.TICK_SEC, tick_dt + 0.016)
+		local pipe_gap = K.TICK_SEC
 		local gap_s = ui.pipeline:Get() and pipe_gap or (rtt + fdt)
 		state.re_on_due_at = now + gap_s
 		state.re_on_due_clk = clk + gap_s
@@ -3215,10 +3224,11 @@ function H.run_armlet_logic(me, armlet, now)
 				if H.start_abuse_toggle(me, armlet, true, now, "LETHAL_PROJ") then return end
 			end
 		end
-		-- Instant Post-Hit Reset & Threshold Reset (NEVER blocked by melee swings!)
-		local just_hit = (now - state.last_hit_at) <= 0.20
+		-- Instant Post-Hit Reset & Threshold Reset (NEVER drops at 480 HP right before Hit #2!)
+		local just_hit = (now - state.last_hit_at) <= 0.18
 		local toggle_thr = math.min(thr, 500)
-		local post_hit_thr = math.min(math.max(toggle_thr, state.max_close_hit + 55), 500)
+		local post_cap = ui.auto_thr:Get() and 390 or toggle_thr
+		local post_hit_thr = math.min(math.max(toggle_thr, state.max_close_hit + 40), post_cap, 500)
 		if just_hit and hp <= post_hit_thr then
 			if H.start_abuse_toggle(me, armlet, true, now, "POST_HIT") then return end
 		elseif hp <= toggle_thr and H.is_safe_toggle_window(hp, now, any_proj, proj_eta, proj_dmg, melee_dmg) then
@@ -5476,10 +5486,12 @@ function script.OnModifierDestroy(npc, mod)
 	if not me or not H.same_entity(npc, me) then return end
 	local mn = Modifier.GetName and Modifier.GetName(mod)
 	if mn and K.MOD_ARMLET_SET[mn] then
+		local clk = os.clock()
+		-- Never collide into the same 33ms server tick as OFF when in Demo / ultra-low ping!
+		if (clk - (state.toggle_off_clk or 0)) < K.TICK_SEC then return end
 		local armlet = H.get_armlet(me)
 		if armlet and H.can_toggle_now(me, armlet) then
 			local now = H.now()
-			local clk = os.clock()
 			if H.send_armlet_toggle(me, armlet) then
 				local rtt = H.rtt()
 				local fdt = H.frame_dt()

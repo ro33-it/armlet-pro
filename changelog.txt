@@ -1,3 +1,15 @@
+[v1.2.6]
+ru:
+- Фикс смерти на 2-м ударе:
+  - `re_on_due_clk = 0.026s` в `OnUpdate` — `RE-ON` уходит ровно на следующем `33.3 мс` тике (не улетает в `67–100 мс`), плюс защита `< 0.026s` в `OnModifierDestroy` для Demo/низкого пинга
+  - Авто-порог и `POST_HIT` настроены в рабочее окно `200–360 HP` (`390` против Axe), чтобы при `~500 HP` герой переживал 2-й удар и сбрасывал сразу ПОСЛЕ него, а не за секунду до удара
+  - Снижен `RAMP_TIME` до `0.25s` (реальной границей остаётся точный серверный `Ability.GetCooldown <= 0.005`), чтобы 2-й сброс не задерживался
+en:
+- Fixed dying on the 2nd hit:
+  - `re_on_due_clk = 0.026s` inside `OnUpdate` fires `RE-ON` strictly on the next `33.3ms` tick instead of slipping to `67–100ms`, plus `< 0.026s` same-tick guard inside `OnModifierDestroy` for Demo/low-ping
+  - Auto reset & `POST_HIT` tuned to `200–360 HP` (`390` vs Axe) so at `~500 HP` you tank Hit #2 cleanly and reset right AFTER it
+  - Lowered `RAMP_TIME` echo guard to `0.25s` (`Ability.GetCooldown <= 0.005` is the true cooldown gate) for instant Toggle #2
+
 [v1.2.5]
 ru:
 - Возвращён безотказный боевой цикл `v1.1.1` без самоблокировок в ближнем бою:
