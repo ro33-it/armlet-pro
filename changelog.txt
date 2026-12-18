@@ -1,3 +1,13 @@
+[v1.1.1]
+ru:
+- Живой учёт пинга и FPS при каждом абузе: замер `frame_dt` (`FPS`) и `GetAvgLatency` автоматически адаптирует запас `m_pad`, упреждение снарядов (`lead`), интервал пайплайна и быстрый watchdog
+- Умный и оптимистичный расчёт «ШАНС %»: разделяет тех, кто реально бьёт/кастует прямо сейчас и тех, кто просто стоит рядом, плюс учитывает текущий запас HP и все готовые щиты/хил на герое
+- На HUD-плашке показываются оба порога (`Сброс / Защита`) и живая телеметрия `пинг · FPS`
+en:
+- Live Ping & FPS compensation built into every toggle cycle: real-time `frame_dt` (FPS) and `GetAvgLatency` dynamically adapt safety margin `m_pad`, projectile `lead`, pipeline cadence & watchdog
+- Sustain-aware realistic `Survival %`: distinguishes active attackers vs idle nearby enemies and factors in excess HP cushion, barriers & ready Shield/Heal items
+- HUD pill displays dual thresholds (`Reset / Protect`) and live `ping · FPS` telemetry
+
 [v1.1.0]
 ru:
 - Перенесены ключевые улучшения из Armlet Threshold:

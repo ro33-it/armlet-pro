@@ -1,4 +1,4 @@
--- Armlet Pro v1.1.0 for Umbrella API v2.0
+-- Armlet Pro v1.1.1 for Umbrella API v2.0
 -- Menu path: Miscellaneous -> In Game -> Armlet Pro
 -- Frame-0 Pipelined Armlet Abuse, True Auto vs Manual HP Threshold (1v1-5v1),
 -- Heal & Shield Abuse Bridging, Pre-Illusion Armlet Enable, Blade Mail Cancel, Big Center Conflict Warning & Fixed HUD
@@ -339,7 +339,7 @@ local loc = qLocalization.new({
 		arp_upd_m_ask = "Ask me",
 		arp_upd_m_auto = "Auto",
 		arp_upd_m_off = "Off",
-		arp_upd_status_lbl = "v1.1.0",
+		arp_upd_status_lbl = "v1.1.1",
 		arp_upd_check = "Check / Update",
 		arp_upd_check_tip = "Check GitHub for a newer version and open the update card if available.",
 		arp_upd_changelog = "What's New",
@@ -459,7 +459,7 @@ local loc = qLocalization.new({
 		arp_upd_m_ask = "Спрашивать",
 		arp_upd_m_auto = "Авто",
 		arp_upd_m_off = "Выкл",
-		arp_upd_status_lbl = "v1.1.0",
+		arp_upd_status_lbl = "v1.1.1",
 		arp_upd_check = "Проверить / Обновить",
 		arp_upd_check_tip = "Проверить новую версию на GitHub и открыть карточку обновления.",
 		arp_upd_changelog = "Что нового",
@@ -518,7 +518,7 @@ local L = loc.Get
 local K = {
 	ORDER_ID = "armlet_pro_toggle",
 	DB_KEY = "armlet_pro",
-	VERSION = "v1.1.0",
+	VERSION = "v1.1.1",
 	UPD_HEAD_API = "https://api.github.com/repos/ro33-it/armlet-pro/git/ref/heads/main",
 	UPD_MIRRORS = {
 		{ name = "GitHub Raw", base = "https://raw.githubusercontent.com/ro33-it/armlet-pro/", bust = true },
@@ -532,21 +532,30 @@ local K = {
 	UPD_CHECK_SEC = 300,
 	CHANGELOG = {
 		ru = {
-			"Интегрированы все лучшие расчётные механизмы из Armlet Threshold:",
-			"1) `hold_mult` (удержание худшего множителя брони/резиста на 1.5с при спадании баффов и дебаффах) + проверка неуязвимости, Ghost/Ethereal (`ATTACK_IMMUNE` -> физ. урон = 0) и `MAGIC_IMMUNE`",
-			"2) Проверка `PASSIVES_DISABLED` (Silver Edge отключает пассивные криты), ульты Lycan (`Shapeshift`) и талантов на крит + фильтр долгих затяжных скиллов (`NUKE_SKIP`)",
-			"3) Умный фильтр вышек `tower_busy` через `Towers.InRadius` (вышка, бьющая крипов, не завышает порог впустую) + полный список иллюзий (`Spectre Haunt`, `Grimstroke`, `Morphling`, `Hoodwink Decoy`, `Dark Seer`)",
-			"4) Точный расчёт шанса выжить по сигмоиде (`CURVE = 11`) + сглаженный пинг `GetAvgLatency` и округление порога шагом 10 HP",
+			"Учёт реального пинга и FPS в каждом цикле абуза:",
+			"1) Замеряется живой `frame_dt` (FPS) и пинг (`OUTGOING + INCOMING`): скрипт автоматически компенсирует лаги и низкий FPS в упреждении снарядов (`lead`), запасе `m_pad`, тайминге пайплайна и быстром watchdog",
+			"2) Реалистичный расчёт «ШАНС %»: учитывает активных атакующих сейчас vs просто стоящих рядом, текущий запас HP сверх порога и все готовые щиты/хил (больше не пишет `1%`, когда враги просто стоят рядом или у тебя есть сейв-айтемы)",
+			"3) На HUD-плашке добавлены оба порога (`Сброс / Защита`, например `520 / 980 HP`) и телеметрия `пинг · FPS`",
 		},
 		en = {
-			"Integrated best calculation & survivability mechanics from Armlet Threshold:",
-			"1) 1.5s worst-case resistance hold (`hold_mult`) + Ghost/Ethereal (`ATTACK_IMMUNE`), `MAGIC_IMMUNE` & `INVULNERABLE` checks",
-			"2) Break check (`PASSIVES_DISABLED` disables passive crits), active Lycan `Shapeshift` crit detection, crit talents & `NUKE_SKIP` filter",
-			"3) `tower_busy` check via `Towers.InRadius` (idle towers hitting creeps won't inflate threshold) + complete `ILLUSIONS` table",
-			"4) Smooth `GetAvgLatency`, step-10 threshold rounding & exact sigmoid `Survival Chance %` (`CURVE = 11`)",
+			"Live Ping + FPS compensation built into every toggle cycle:",
+			"1) Tracks live `frame_dt` (FPS) and Ping (`OUTGOING + INCOMING`) to adapt projectile lead, `m_pad` safety buffer, pipeline cadence & watchdog timing",
+			"2) Smarter `Survival %`: weights active attackers vs idle nearby enemies, excess HP cushion, active barriers & ready Shield/Heal items (no false `1%` when enemies are idle or sustain items are ready)",
+			"3) HUD pill now displays dual thresholds (`Reset / Protect` e.g. `520 / 980 HP`) + live `ping · FPS` telemetry",
 		},
 	},
 	CHANGELOG_HISTORY = {
+		{
+			ver = "v1.1.1",
+			ru = {
+				"Живой учёт пинга и FPS прямо при абузе (упреждение, запас m_pad, пайплайн и watchdog)",
+				"Умный ШАНС % с учётом активных атак, запаса HP, готовых щитов и хила + отображение `Сброс / Защита` и `пинг · FPS` на плашке",
+			},
+			en = {
+				"Live Ping + FPS compensation inside toggle & lead logic",
+				"Sustain-aware Survival % (active threats + ready Shields/Heals) + dual threshold & ping/FPS readout on HUD",
+			},
+		},
 		{
 			ver = "v1.1.0",
 			ru = {
@@ -1148,6 +1157,8 @@ local state = {
 	last_scan_at = 0,
 	last_order_at = 0,
 	last_order_clk = 0,
+	last_upd_clk = 0,
+	meas_frame_dt = 0.016,
 	last_heal_at = 0,
 	last_shield_at = 0,
 	last_stop_at = 0,
@@ -1200,6 +1211,7 @@ local state = {
 	dyn_thr = 220,
 	protect_thr = 320,
 	max_close_hit = 0,
+	ready_sustain = 0,
 	hold_res = {},
 	peak_thr = 220,
 	peak_protect = 320,
@@ -1295,6 +1307,11 @@ function H.ping()
 	return 0.045
 end
 
+function H.frame_dt()
+	local g_dt = (GlobalVars and GlobalVars.GetAbsFrameTime and GlobalVars.GetAbsFrameTime()) or 0.016
+	return H.clamp(math.max(state.meas_frame_dt or 0.016, g_dt), 0.004, 0.15)
+end
+
 function H.clamp(v, lo, hi)
 	if v < lo then return lo end
 	if v > hi then return hi end
@@ -1380,6 +1397,64 @@ function H.get_shield_absorb(me)
 	if NPC.HasModifier(me, "modifier_item_ash_legion_shield") then absorb = absorb + 250 end
 	if NPC.HasModifier(me, "modifier_abaddon_aphotic_shield") then absorb = absorb + 200 end
 	return absorb
+end
+
+function H.get_ready_sustain_pool(me, active_absorb)
+	local pool = active_absorb or 0
+	if not me then return pool end
+	local mana = NPC.GetMana(me) or 0
+
+	if ui.abuse_shields then
+		local s_vals = {
+			["Glimmer Cape"] = { item = "item_glimmer_cape", v = 260 },
+			["Pipe of Insight"] = { item = "item_pipe", v = 350 },
+			["Crimson Guard"] = { item = "item_crimson_guard", v = 220 },
+			["Pavise"] = { item = "item_pavise", v = 240 },
+			["Solar Crest"] = { item = "item_solar_crest", v = 280 },
+			["Ash Legion Shield"] = { item = "item_ash_legion_shield", v = 240, neutral = true },
+		}
+		local en_s = ui.abuse_shields:ListEnabled() or {}
+		for i = 1, #en_s do
+			local sp = s_vals[en_s[i]]
+			if sp then
+				local it = H.get_item_any(me, sp.item, sp.neutral)
+				if it and Ability.IsReady(it) and (Ability.GetManaCost(it) or 0) <= mana then
+					pool = pool + sp.v
+				end
+			end
+		end
+	end
+
+	if ui.abuse_heals and not state.ice_blast_active then
+		local h_vals = {
+			["Guardian Greaves"] = { item = "item_guardian_greaves", v = 320 },
+			["Mekansm"] = { item = "item_mekansm", v = 250 },
+			["Holy Locket"] = { item = "item_holy_locket", charges = 15 },
+			["Magic Stick"] = { item = "item_magic_stick", charges = 15 },
+			["Magic Wand"] = { item = "item_magic_wand", charges = 15 },
+			["Faerie Fire"] = { item = "item_faerie_fire", v = 85 },
+			["Healing Lotus"] = { item = "item_famango", v = 125 },
+			["Great Healing Lotus"] = { item = "item_great_famango", v = 360 },
+			["Greater Healing Lotus"] = { item = "item_greater_famango", v = 650 },
+			["Cheese"] = { item = "item_cheese", v = 900 },
+		}
+		local en_h = ui.abuse_heals:ListEnabled() or {}
+		for i = 1, #en_h do
+			local hp_sp = h_vals[en_h[i]]
+			if hp_sp then
+				local it = H.get_item_any(me, hp_sp.item, false)
+				if it and Ability.IsReady(it) and (Ability.GetManaCost(it) or 0) <= mana then
+					if hp_sp.charges then
+						local ch = (Item.GetCurrentCharges and Item.GetCurrentCharges(it)) or 0
+						if ch > 0 then pool = pool + math.min(350, ch * hp_sp.charges) end
+					else
+						pool = pool + (hp_sp.v or 150)
+					end
+				end
+			end
+		end
+	end
+	return pool
 end
 
 function H.is_facing_pos(unit, target_pos, cos_thr)
@@ -1763,7 +1838,7 @@ function H.scan_threats(me, now, force_scan)
 	local ping = H.ping()
 	local ping_out = (NetChannel and NetChannel.GetAvgLatency and NetChannel.GetAvgLatency(Enum.Flow.FLOW_OUTGOING)) or (ping * 0.5)
 	local ping_in = (NetChannel and NetChannel.GetAvgLatency and NetChannel.GetAvgLatency(Enum.Flow.FLOW_INCOMING)) or (ping * 0.5)
-	local frame_dt = math.min(0.2, (GlobalVars and GlobalVars.GetAbsFrameTime and GlobalVars.GetAbsFrameTime()) or 0.016)
+	local frame_dt = H.frame_dt()
 	local tick_dt = (GlobalVars and GlobalVars.GetIntervalPerTick and GlobalVars.GetIntervalPerTick()) or K.TICK_SEC
 	local toggle_win = H.clamp(tick_dt + frame_dt + (ui.pipeline:Get() and (0.5 * ping_out + 0.015) or (ping_out + ping_in)), 0.04, 0.45)
 	local recover_win = K.ABUSE_RECOVER + ping_in + toggle_win
@@ -1785,9 +1860,12 @@ function H.scan_threats(me, now, force_scan)
 	local my_hull = (NPC.GetHullRadius and NPC.GetHullRadius(me)) or 24
 	local blk = H.get_damage_block(me)
 	local shield_absorb = H.get_shield_absorb(me)
+	local ready_sustain = H.get_ready_sustain_pool(me, shield_absorb)
+	state.ready_sustain = ready_sustain
 
 	local threats = {}
 	local total_burst = 0
+	local active_burst = 0
 	local immediate_burst = 0
 	local max_close_hit = 0
 	local max_single = 0
@@ -2124,6 +2202,8 @@ function H.scan_threats(me, now, force_scan)
 							if unit_threat >= 18 then
 								local contrib = attacking_me and unit_threat or (unit_threat * ((is_hero or is_tower or is_rosh) and 0.85 or 0.60))
 								total_burst = total_burst + contrib
+								local act_w = (attacking_me or (cast_active_dmg and cast_active_dmg > 0)) and 1.0 or ((d <= atk_r + 120) and 0.65 or 0.40)
+								active_burst = active_burst + (contrib * act_w)
 								immediate_burst = immediate_burst + unit_imm
 								if math.max(unit_threat, burst_atk) > max_single then
 									max_single = math.max(unit_threat, burst_atk)
@@ -2173,6 +2253,7 @@ function H.scan_threats(me, now, force_scan)
 						seen_idx[idx] = true
 						local t_dmg = math.max(0, ((NPC.GetTrueMaximumDamage and NPC.GetTrueMaximumDamage(n)) or 115) * arm_m - blk * 0.5)
 						total_burst = total_burst + t_dmg
+						active_burst = active_burst + (NPC.IsAttacking(n) and t_dmg or t_dmg * 0.65)
 						if t_dmg > max_close_hit then max_close_hit = t_dmg end
 						if t_dmg > max_single then max_single = t_dmg end
 						threats[#threats + 1] = { name = "Tower", dmg = math.floor(t_dmg + 0.5), active = NPC.IsAttacking(n) }
@@ -2205,7 +2286,7 @@ function H.scan_threats(me, now, force_scan)
 		local auto_floor = is_huskar and 140 or 200
 		local auto_cap = is_huskar and 485 or 510
 		local dot_pad = state.dot_active and (25 * state.dot_count) or 0
-		local m_pad = math.floor(50 + 220 * (ping_out + ping_in) + dot_pad + 0.5)
+		local m_pad = math.floor(45 + 240 * (ping_out + ping_in) + 320 * frame_dt + dot_pad + 0.5)
 		local single_max = math.max(max_close_hit, melee_incoming_dmg)
 		local raw_calc = math.max(
 			auto_floor,
@@ -2253,21 +2334,27 @@ function H.scan_threats(me, now, force_scan)
 		state.protect_thr = state.peak_protect
 	end
 
-	-- 5. Compute Sigmoid Survival Chance % (matched to Armlet Threshold CURVE = 11!)
+	-- 5. Compute Sustain-Aware Sigmoid Survival Chance % (Armlet + Shields + Heals + Active vs Idle Threats!)
 	if state.ice_blast_active then
-		state.survival_pct = 5
-	elseif max_close_hit >= state.dyn_thr and state.dyn_thr < 500 then
-		state.survival_pct = 1
+		state.survival_pct = 8
 	elseif #threats == 0 and (not state.dot_active) then
 		state.survival_pct = 99
 	else
-		local ratio = math.max(total_burst, state.dot_active and (140 + state.dot_count * 70) or 0) / math.max(1, state.dyn_thr)
-		local base_c = 100 / (1 + math.exp(11 * (ratio - 1)))
-		local lat_pen = H.clamp(1.0 - math.max(0, (toggle_win - 0.12) * 1.2), 0.30, 1.0)
+		local hp_cushion = math.max(0, hp - state.dyn_thr) * 0.40
+		local eff_sustain = math.max(550, state.dyn_thr) + (ready_sustain * 0.85) + hp_cushion
+		local dot_threat = state.dot_active and (130 + state.dot_count * 60) or 0
+		local threat_now = math.max(active_burst, dot_threat)
+		local ratio = threat_now / math.max(1, eff_sustain)
+		local base_c = 100 / (1 + math.exp(5.5 * (ratio - 1.05)))
+		local lat_pen = H.clamp(1.0 - math.max(0, (toggle_win - 0.14) * 0.90), 0.42, 1.0)
 		if state.dot_active and state.dot_fastest_iv <= 0.25 then
-			lat_pen = lat_pen * 0.68
+			lat_pen = lat_pen * 0.78
 		end
-		state.survival_pct = H.clamp(math.floor(base_c * lat_pen + 0.5), 1, 99)
+		-- Cap low only if a single unavoidable shot is truly lethal even after Shields/Heals
+		if max_close_hit >= (550 + ready_sustain) then
+			base_c = math.min(base_c, 22)
+		end
+		state.survival_pct = H.clamp(math.floor(base_c * lat_pen + 0.5), 12, 99)
 	end
 
 	state.last_enemy_near = enemy_near
@@ -2403,19 +2490,20 @@ end
 function H.start_abuse_toggle(me, armlet, is_on, now, reason)
 	if state.toggle_fsm ~= nil then return false end
 	local clk = os.clock()
-	if (clk - state.last_order_clk) < (H.ping() + 0.04) then return false end
+	local fdt = H.frame_dt()
+	local p = H.ping()
+	if (clk - state.last_order_clk) < math.max(0.04, p + fdt + 0.025) then return false end
 	if not H.can_toggle_now(me, armlet) then return false end
 
 	if not is_on then
 		-- Armlet is OFF -> single instant toggle ON (+550 HP over 0.60s!) and LOCK until server acks!
 		if H.send_armlet_toggle(me, armlet) then
-			local p = H.ping()
 			state.toggle_fsm = "watchdog_on"
 			state.toggle_on_at = now
 			state.toggle_on_clk = clk
 			state.ramp_until = now + K.RAMP_TIME
-			state.watchdog_until = now + p + 0.09
-			state.watchdog_until_clk = clk + p + 0.09
+			state.watchdog_until = now + p + fdt * 2 + 0.075
+			state.watchdog_until_clk = clk + p + fdt * 2 + 0.075
 			state.last_order_at = now
 			state.last_order_clk = clk
 			state.last_toggle_flash_at = now
@@ -2438,13 +2526,14 @@ function H.start_abuse_toggle(me, armlet, is_on, now, reason)
 		return false
 	end
 
-	-- Send OFF now; RE-ON fires instantly via OnModifierDestroy (or safe >=52ms pipeline fallback)
+	-- Send OFF now; RE-ON fires via OnModifierDestroy or Ping+FPS adapted pipeline!
 	if H.send_armlet_toggle(me, armlet) then
-		local p = H.ping()
 		state.toggle_fsm = "need_re_on"
 		state.toggle_off_at = now
 		state.toggle_off_clk = clk
-		local gap_s = ui.pipeline:Get() and K.TICK_SEC or (p + 0.045)
+		local tick_dt = (GlobalVars and GlobalVars.GetIntervalPerTick and GlobalVars.GetIntervalPerTick()) or 0.0333
+		local pipe_gap = math.max(0.036, math.max(K.TICK_SEC, tick_dt + 0.015) - fdt * 0.45)
+		local gap_s = ui.pipeline:Get() and pipe_gap or (p + fdt + 0.035)
 		state.re_on_due_at = now + gap_s
 		state.re_on_due_clk = clk + gap_s
 		state.last_order_at = now
@@ -2459,19 +2548,19 @@ end
 
 function H.tick_toggle_fsm(me, armlet, is_on, now)
 	local clk = os.clock()
+	local fdt = H.frame_dt()
+	local p = H.ping()
 	if state.toggle_fsm == "need_re_on" then
-		-- Fire RE-ON immediately once server removes modifier/state OR safe 52ms+ pipeline ceiling passed!
 		local ready_pipe = ui.pipeline:Get() and clk >= state.re_on_due_clk
 		if (not is_on) or ready_pipe then
 			if H.can_toggle_now(me, armlet) then
 				if H.send_armlet_toggle(me, armlet) then
-					local p = H.ping()
 					state.toggle_fsm = "watchdog_on"
 					state.toggle_on_at = now
 					state.toggle_on_clk = clk
 					state.ramp_until = now + K.RAMP_TIME
-					state.watchdog_until = now + p + 0.09
-					state.watchdog_until_clk = clk + p + 0.09
+					state.watchdog_until = now + p + fdt * 2 + 0.075
+					state.watchdog_until_clk = clk + p + fdt * 2 + 0.075
 					state.last_order_at = now
 					state.last_order_clk = clk
 					H.dbg("Armlet RE-ON sent")
@@ -2479,29 +2568,27 @@ function H.tick_toggle_fsm(me, armlet, is_on, now)
 			end
 			return true
 		end
-		if (clk - state.toggle_off_clk) > 0.25 then
-			local p = H.ping()
+		if (clk - state.toggle_off_clk) > (p + 0.18) then
 			state.toggle_fsm = "watchdog_on"
 			state.toggle_on_clk = clk
-			state.watchdog_until = now + p + 0.09
-			state.watchdog_until_clk = clk + p + 0.09
+			state.watchdog_until = now + p + fdt * 2 + 0.075
+			state.watchdog_until_clk = clk + p + fdt * 2 + 0.075
 		end
 		return true
 	elseif state.toggle_fsm == "watchdog_on" then
-		local min_wait = math.max(0.040, H.ping() + 0.020)
+		local min_wait = math.max(0.036, p + fdt)
 		if is_on and (clk - state.toggle_on_clk) >= min_wait then
 			state.toggle_fsm = nil
 			return false
 		end
 		if clk >= state.watchdog_until_clk then
 			if (not is_on) and H.can_toggle_now(me, armlet) and (Ability.GetCooldown(armlet) or 0) <= 0.005 then
-				local p = H.ping()
 				H.send_armlet_toggle(me, armlet)
 				state.toggle_on_at = now
 				state.toggle_on_clk = clk
 				state.ramp_until = now + K.RAMP_TIME
-				state.watchdog_until = now + p + 0.11
-				state.watchdog_until_clk = clk + p + 0.11
+				state.watchdog_until = now + p + fdt * 2 + 0.095
+				state.watchdog_until_clk = clk + p + fdt * 2 + 0.095
 				state.last_order_at = now
 				state.last_order_clk = clk
 				H.dbg("Armlet Watchdog: recovered stuck-OFF -> ON!")
@@ -2510,7 +2597,7 @@ function H.tick_toggle_fsm(me, armlet, is_on, now)
 			state.toggle_fsm = nil
 			return false
 		end
-		-- LOCK ALL further toggle triggers until server confirms Armlet ON across ping!
+		-- LOCK ALL further toggle triggers until server confirms Armlet ON across ping+FPS!
 		return true
 	end
 	return false
@@ -2588,8 +2675,9 @@ function H.run_armlet_logic(me, armlet, now)
 	H.try_abuse_shield(me, now, hp, p_thr, in_danger, threat_dmg, cd)
 	H.try_abuse_heal(me, now, hp, p_thr, in_danger, threat_dmg, cd)
 
-	-- 3. Emergency / Lethal Incoming Projectile, Cast or Melee Attack
-	local lead = (ui.pipeline:Get() and 0.16 or (0.14 + ping)) + ping
+	-- 3. Emergency / Lethal Incoming Projectile, Cast or Melee Attack (Ping + FPS compensated lead!)
+	local fdt = H.frame_dt()
+	local lead = (ui.pipeline:Get() and (0.14 + ping * 0.5 + fdt * 1.5) or (0.14 + ping + fdt * 1.5)) + ping
 	local fatal_floor = math.max(45, state.axe_dunk_floor)
 	if ui.proj_sync:Get() and any_proj and total_soon_dmg > 0 then
 		local post_hp = hp - total_soon_dmg
@@ -4246,16 +4334,25 @@ function R.draw_hud_pill(me, armlet, scr, now)
 
 	local title = "ARMLET  " .. status_txt
 	local dt_t = state.dot_active and L("arp_ui_dot") or ""
-	local thr_txt = compact and string.format("%d HP", state.dyn_thr) or string.format("%s: %d HP", L("arp_ui_thr"), state.dyn_thr)
+	local net_t = string.format("%dms · %dfps", math.floor(H.ping() * 1000 + 0.5), math.floor(1.0 / H.frame_dt() + 0.5))
+	local thr_txt
+	if compact then
+		thr_txt = string.format("%d HP", state.dyn_thr)
+	elseif state.protect_thr and state.protect_thr > (state.dyn_thr + 70) then
+		thr_txt = string.format("%s: %d / %d", L("arp_ui_thr"), state.dyn_thr, state.protect_thr)
+	else
+		thr_txt = string.format("%s: %d HP", L("arp_ui_thr"), state.dyn_thr)
+	end
 	local surv_txt = compact and string.format("%d%%", surv) or string.format("%s %d%%", L("arp_ui_surv"), surv)
 
 	-- Dynamic pill width so labels NEVER overlap or vanish when Armlet is ON!
-	local content_w = math.floor((compact and 148 or 214) * sc)
+	local content_w = math.floor((compact and 148 or 224) * sc)
 	if compact then
 		local w2 = R.text_size(font_b, fs_big, thr_txt).x + R.text_size(font_b, fs_big, surv_txt).x + math.floor(14 * sc)
 		content_w = math.max(content_w, w2)
 	else
-		local w1 = R.text_size(font_b, fs_sm, title).x + (state.dot_active and (R.text_size(font_b, fs_sm, dt_t).x + 10) or 0)
+		local r1_right = R.text_size(font_n, fs_sm - 1, net_t).x + (state.dot_active and (R.text_size(font_b, fs_sm, dt_t).x + 8) or 0)
+		local w1 = R.text_size(font_b, fs_sm, title).x + r1_right + math.floor(14 * sc)
 		local w2 = R.text_size(font_b, fs_big, thr_txt).x + R.text_size(font_b, fs_big, surv_txt).x + math.floor(16 * sc)
 		content_w = math.max(content_w, w1, w2)
 		if show_threats then
@@ -4309,9 +4406,14 @@ function R.draw_hud_pill(me, armlet, scr, now)
 		local top_y = y + math.floor(7 * sc)
 		Render.Text(font_b, fs_sm, title, Vec2(x + pad, top_y), accent)
 
+		local rx = x + w - pad
+		local ns = R.text_size(font_n, fs_sm - 1, net_t)
+		rx = rx - ns.x
+		Render.Text(font_n, fs_sm - 1, net_t, Vec2(rx, top_y), Color(165, 175, 195, 200))
 		if state.dot_active then
 			local s = R.text_size(font_b, fs_sm, dt_t)
-			Render.Text(font_b, fs_sm, dt_t, Vec2(x + w - pad - s.x, top_y), Color(185, 125, 255, 255))
+			rx = rx - s.x - 8
+			Render.Text(font_b, fs_sm, dt_t, Vec2(rx, top_y), Color(185, 125, 255, 255))
 		end
 
 		local row2_y = y + math.floor(25 * sc)
@@ -4380,6 +4482,14 @@ function script.OnThemeUpdate()
 end
 
 function script.OnUpdate()
+	local clk = os.clock()
+	if state.last_upd_clk > 0 then
+		local c_dt = clk - state.last_upd_clk
+		if c_dt > 0.001 and c_dt < 0.25 then
+			state.meas_frame_dt = state.meas_frame_dt * 0.72 + c_dt * 0.28
+		end
+	end
+	state.last_upd_clk = clk
 	local now = H.now()
 
 	if not ui.enable:Get() then return end
