@@ -518,7 +518,7 @@ local L = loc.Get
 local K = {
 	ORDER_ID = "armlet_pro_toggle",
 	DB_KEY = "armlet_pro",
-	VERSION = "v1.4.1",
+	VERSION = "v1.4.2",
 	UPD_HEAD_API = "https://api.github.com/repos/ro33-it/armlet-pro/git/ref/heads/main",
 	UPD_MIRRORS = {
 		{ name = "GitHub Raw", base = "https://raw.githubusercontent.com/ro33-it/armlet-pro/", bust = true },
@@ -532,21 +532,26 @@ local K = {
 	UPD_CHECK_SEC = 300,
 	CHANGELOG = {
 		ru = {
-			"Крупный фикс по `debug.log` `v1.4.0` + 10 000 симуляций (`v1.4.1`):",
-			"1) Заблокирован конфликт с `1_heroes_data_system.lua`: `OnPrepareUnitOrders` режет чужие `PASSED_UNIT_ONLY` тоглы Армлета во время нашего абуза (`4576`, `5052`, `5066`)",
-			"2) 2-тиковый пайплайн `68мс` (`K.TICK_SEC = 0.068s`, вместо `42–44мс`): гарантированно проходит серверный `toggle_cooldown = 0.036s` на `30Hz` — `0 / 10 000` смертей с выкл. Армлетом!",
-			"3) Исправлены `eval_toggle_safety` и `collect_imminent_hits` (`eta_srv >= 0`, фильтр устаревшего `NPC.IsAttacking` сразу после `POST_HIT`, запрет суицидального сброса в `1 HP` когда стойка выживает и отказ от лишнего сброса, снижающего HP перед тычкой) — `0 / 3 333` смертей от быстрых мили-атак!",
-			"4) Убран слепой сброс `THR_480` до удара под пассивный Culling Blade (`axe_cast_active` проверяет реальный каст)",
+			"Уточнение авто-расчёта порога HP (`v1.4.2`):",
+			"1) Мгновенные готовые нюки (`Dagon`, `E-Blade`, `Shiva` и быстрые касты `<= 0.15s` в радиусе применения) и направленные вплотную ульты/скиллы теперь напрямую повышают авто-порог `dyn_thr`, а не дают лишь ~16% веса до начала анимации",
+			"2) Исправлен независимый таймер `state.peak_protect_at` для удержания защитного порога `protect_thr`",
 		},
 		en = {
-			"Major fix from `v1.4.0` `debug.log` + 10,000-trial simulation (`v1.4.1`):",
-			"1) Blocked external `1_heroes_data_system.lua` conflict: `OnPrepareUnitOrders` rejects third-party `PASSED_UNIT_ONLY` Armlet toggles during abuse (`4576`, `5052`, `5066`)",
-			"2) 2-tick `68ms` pipeline (`K.TICK_SEC = 0.068s`, up from `42–44ms`): reliably clears `toggle_cooldown = 0.036s` at `30Hz` — `0 / 10,000` OFF-state deaths!",
-			"3) Fixed `eval_toggle_safety` & `collect_imminent_hits` (`eta_srv >= 0`, post-hit stale `NPC.IsAttacking` filter, no suicidal `1 HP` drops when tanking survives, and no HP-downgrading pre-hit toggles) — `0 / 3,333` fast-melee deaths!",
-			"4) Eliminated blind pre-hit `THR_480` drops into swinging enemies when Culling Blade is not actively casting",
+			"Auto-HP threshold refinement (`v1.4.2`):",
+			"1) Ready instant nukes (`Dagon`, `E-Blade`, `Shiva` & `<= 0.15s` fast casts in range) and facing burst spells now scale `dyn_thr` directly instead of contributing only ~16% pre-cast weight",
+			"2) Split independent `state.peak_protect_at` timer for `protect_thr` peak hold",
 		},
 	},
 	CHANGELOG_HISTORY = {
+		{
+			ver = "v1.4.1",
+			ru = {
+				"Блокировка чужих `PASSED_UNIT_ONLY` тоглов, 2-тиковый пайплайн `68мс` (`K.TICK_SEC = 0.068s`), фильтр `stale_anim` и запрет суицидальных сбросов — `0/10 000` `on=False`, `0/3 333` `fast_melee`",
+			},
+			en = {
+				"Blocked third-party `PASSED_UNIT_ONLY` toggles, 2-tick `68ms` pipeline, `stale_anim` filter & safe `1 HP` hold — `0/10,000` `on=False`, `0/3,333` `fast_melee`",
+			},
+		},
 		{
 			ver = "v1.4.0",
 			ru = {
@@ -1396,6 +1401,7 @@ local state = {
 	peak_thr = 220,
 	peak_protect = 320,
 	peak_thr_at = 0,
+	peak_protect_at = 0,
 	survival_pct = 99,
 	top_threats = {},
 	axe_dunk_floor = 0,
@@ -1576,6 +1582,7 @@ do
 	ui.enable:SetCallback(refresh_disabled, true)
 	ui.auto_thr:SetCallback(function()
 		state.peak_thr_at = 0
+		state.peak_protect_at = 0
 		state.last_scan_at = 0
 		if not ui.auto_thr:Get() then
 			local m = H.clamp(ui.hp_thr:Get() or 280, 100, 500)
@@ -1594,6 +1601,7 @@ do
 			state.protect_thr = m
 			state.peak_protect = m
 			state.peak_thr_at = 0
+			state.peak_protect_at = 0
 		end
 	end, true)
 	ui.auto_off_safe:SetCallback(refresh_disabled, true)
@@ -1731,6 +1739,7 @@ end
 
 function H.eval_enemy_items(u, me, d, move_spd, s_amp, arm_m, mag_m)
 	local best_it1, best_it2 = 0, 0
+	local instant_it = 0
 	local aura_dps = 0
 	local has_disable = false
 	local has_vessel = false
@@ -1738,12 +1747,15 @@ function H.eval_enemy_items(u, me, d, move_spd, s_amp, arm_m, mag_m)
 	local muted = NPC.HasState and NPC.HasState(u, Enum.ModifierState.MODIFIER_STATE_MUTED)
 	local mana = (NPC.GetMana and NPC.GetMana(u)) or 9999
 
-	local function push_it(v)
+	local function push_it(v, is_instant)
 		if v > best_it1 then
 			best_it2 = best_it1
 			best_it1 = v
 		elseif v > best_it2 then
 			best_it2 = v
+		end
+		if is_instant and v > instant_it then
+			instant_it = v
 		end
 	end
 
@@ -1752,30 +1764,30 @@ function H.eval_enemy_items(u, me, d, move_spd, s_amp, arm_m, mag_m)
 		aura_dps = aura_dps + 60 * mag_m * (1.0 + s_amp)
 	end
 	if NPC.HasModifier and NPC.HasModifier(u, "modifier_item_mjollnir_static") and d <= 900 then
-		push_it(180 * (1.0 + s_amp) * mag_m)
+		push_it(180 * (1.0 + s_amp) * mag_m, false)
 	end
 
 	if not muted then
 		local approach = move_spd * 0.35 + 120
 		local function item_ready(name, max_rng)
 			local it = NPC.GetItem(u, name, true)
-			if not it or not Ability.IsReady(it) then return nil end
-			if (Ability.GetManaCost(it) or 0) > mana then return nil end
+			if not it or not Ability.IsReady(it) then return nil, false end
+			if (Ability.GetManaCost(it) or 0) > mana then return nil, false end
 			local cr = (Ability.GetCastRange and Ability.GetCastRange(it)) or max_rng
 			if cr <= 0 then cr = max_rng end
-			if d > (cr + approach) then return nil end
-			return it
+			if d > (cr + approach) then return nil, false end
+			return it, d <= (cr + 90)
 		end
 
 		for dg = 1, #K.DAGONS do
-			local dab = item_ready(K.DAGONS[dg], 800)
+			local dab, in_cast = item_ready(K.DAGONS[dg], 800)
 			if dab then
 				local d_raw = Ability.GetSpecialValueFor and Ability.GetSpecialValueFor(dab, "damage") or (300 + dg * 100)
-				push_it(d_raw * (1.0 + s_amp) * mag_m)
+				push_it(d_raw * (1.0 + s_amp) * mag_m, in_cast)
 			end
 		end
 
-		local eb = item_ready("item_ethereal_blade", 800)
+		local eb, eb_in_cast = item_ready("item_ethereal_blade", 800)
 		if eb then
 			local attr_v = 75
 			if Hero and Hero.GetPrimaryAttribute and Enum and Enum.Attributes then
@@ -1793,11 +1805,12 @@ function H.eval_enemy_items(u, me, d, move_spd, s_amp, arm_m, mag_m)
 				end
 			end
 			eblade_amp = 1.40
-			push_it((50 + attr_v * 1.5) * (1.0 + s_amp) * mag_m * 1.25)
+			push_it((50 + attr_v * 1.5) * (1.0 + s_amp) * mag_m * 1.25, eb_in_cast)
 		end
 
-		if item_ready("item_shivas_guard", 750) then
-			push_it(200 * (1.0 + s_amp) * mag_m)
+		local sh, sh_in_cast = item_ready("item_shivas_guard", 750)
+		if sh then
+			push_it(200 * (1.0 + s_amp) * mag_m, sh_in_cast)
 		end
 		if item_ready("item_overwhelming_blink", 1200) then
 			local st = (Hero.GetStrengthTotal and Hero.GetStrengthTotal(u)) or 80
@@ -1830,7 +1843,7 @@ function H.eval_enemy_items(u, me, d, move_spd, s_amp, arm_m, mag_m)
 		end
 	end
 
-	return best_it1, best_it2, has_disable, aura_dps, eblade_amp, has_vessel
+	return best_it1, best_it2, has_disable, aura_dps, eblade_amp, has_vessel, instant_it
 end
 
 function H.mitigate(me, raw, kind)
@@ -2457,6 +2470,7 @@ function H.scan_threats(me, now, force_scan)
 	local cycle_pressure = 0
 	local immediate_burst = 0
 	local max_close_hit = 0
+	local max_instant_nuke = 0
 	local max_single = 0
 	local axe_floor = 0
 	local melee_incoming_dmg = 0
@@ -2617,7 +2631,7 @@ function H.scan_threats(me, now, force_scan)
 							end
 
 							-- Hero spell & item burst potential across slots 0..23 + Dagons (scaled by Spell Amp + Mana + Approach!)
-							local best_spell1, best_spell2, cast_active_dmg = 0, 0, 0
+							local best_spell1, best_spell2, cast_active_dmg, instant_spell_nuke = 0, 0, 0, 0
 							if is_hero and not is_illu and not cant_act then
 								hero_cnt = hero_cnt + 1
 								if attacking_me or d <= 680 then
@@ -2666,8 +2680,11 @@ function H.scan_threats(me, now, force_scan)
 															elseif mit_s > best_spell2 then
 																best_spell2 = mit_s
 															end
+															local cp = (Ability.GetCastPoint and Ability.GetCastPoint(ab)) or 0.30
+															if cp <= 0.15 and d <= math.max(320, c_rng + 90) and mit_s > instant_spell_nuke then
+																instant_spell_nuke = mit_s
+															end
 															if ui.melee_sync:Get() and is_casting_now then
-																local cp = Ability.GetCastPoint(ab) or 0.30
 																local ckey = idx .. "_" .. an
 																if not state.cast_threats[ckey] then
 																	state.cast_threats[ckey] = {
@@ -2687,7 +2704,13 @@ function H.scan_threats(me, now, force_scan)
 										end
 									end
 								end
-								local it_b1, it_b2, it_dis, it_aura_dps, eb_amp = H.eval_enemy_items(u, me, d, move_spd, s_amp, arm_m, mag_m)
+								local it_b1, it_b2, it_dis, it_aura_dps, eb_amp, _, it_instant = H.eval_enemy_items(u, me, d, move_spd, s_amp, arm_m, mag_m)
+								if it_instant and it_instant > instant_spell_nuke then
+									instant_spell_nuke = it_instant
+								end
+								if it_instant and eb_amp > 1.0 then
+									instant_spell_nuke = instant_spell_nuke * 1.15
+								end
 								if it_dis then has_disable_threat = true end
 								enemy_aura_dps = enemy_aura_dps + it_aura_dps
 								local item_nukes = { it_b1, it_b2 }
@@ -2724,9 +2747,12 @@ function H.scan_threats(me, now, force_scan)
 								unit_threat = atk_threat + (spell_combo * (attacking_me and 0.65 or 0.50)) + cast_active_dmg * 0.45
 								local cyc_atk = (d <= atk_r + 140) and (single_atk * math.max(1.0, aps * math.max(0, recover_win - 0.12)) * (attacking_me and 1.0 or 0.55)) or 0
 								cycle_pressure = cycle_pressure + cyc_atk + cast_active_dmg + (attacking_me and best_spell1 * 0.25 or 0)
-								-- Immediate toggle-gap threat: active swings, close hitters, live spell casts
+								-- Immediate toggle-gap threat: active swings, close hitters, instant/facing nukes & live spell casts
 								local imm_atk = attacking_me and burst_atk or ((d <= atk_r + 110 and not disarmed and not cant_act) and (phys_hit * 0.65) or 0)
-								local imm_spell = math.max(cast_active_dmg, (d <= 650 and H.is_facing_pos(u, mp, 0.35)) and (best_spell1 * 0.35) or 0)
+								local imm_spell = math.max(cast_active_dmg, instant_spell_nuke, (d <= 700 and H.is_facing_pos(u, mp, 0.42)) and (best_spell1 * 0.55) or 0)
+								if instant_spell_nuke > max_instant_nuke then
+									max_instant_nuke = instant_spell_nuke
+								end
 								unit_imm = imm_atk + imm_spell
 							elseif is_tower or is_rosh then
 								if can_hit_soon or d <= (atk_r + 90) then
@@ -2857,7 +2883,7 @@ function H.scan_threats(me, now, force_scan)
 	local is_auto = ui.auto_thr:Get()
 
 	if is_auto then
-		local single_max = math.max(max_close_hit, melee_incoming_dmg)
+		local single_max = math.max(max_close_hit, melee_incoming_dmg, max_instant_nuke * 0.90)
 		local auto_floor = is_huskar and 140 or 200
 		local auto_cap = (is_huskar and (axe_floor > 0 or single_max >= 300)) and 480 or (is_huskar and 400 or 500)
 		local dot_win_dmg = state.dot_active and math.max(25 * state.dot_count, state.dot_dps * 0.55) or 0
@@ -2891,8 +2917,9 @@ function H.scan_threats(me, now, force_scan)
 	else
 		state.dyn_thr = state.peak_thr
 	end
-	if raw_protect >= state.peak_protect or hold_sec == 0 or (now - state.peak_thr_at) >= hold_sec then
+	if raw_protect >= state.peak_protect or hold_sec == 0 or (now - state.peak_protect_at) >= hold_sec then
 		state.peak_protect = raw_protect
+		state.peak_protect_at = now
 		state.protect_thr = raw_protect
 	else
 		state.protect_thr = state.peak_protect

@@ -1,3 +1,13 @@
+[v1.4.2]
+ru:
+- Уточнение авто-расчёта порога HP в `H.scan_threats` и `H.eval_enemy_items`:
+  - Готовые мгновенные нюки в радиусе каста (`Dagon`, `E-Blade`, `Shiva` и быстрые касты с `cast_point <= 0.15s`) теперь напрямую поднимают `dyn_thr`, а направленные в упор ульты/скиллы дают увеличенный вес (`best_spell1 * 0.55`) до начала анимации
+  - Разделён независимый таймер `state.peak_protect_at` для удержания защитного порога `protect_thr`
+en:
+- Auto-HP threshold refinement in `H.scan_threats` & `H.eval_enemy_items`:
+  - Ready instant nukes within cast range (`Dagon`, `E-Blade`, `Shiva` & `cast_point <= 0.15s` spells) now scale `dyn_thr` directly, while close facing nukes contribute stronger pre-cast weight (`best_spell1 * 0.55`)
+  - Split independent `state.peak_protect_at` timer for `protect_thr` peak holding
+
 [v1.4.1]
 ru:
 - Крупный фикс по `debug.log` `v1.4.0` + стресс-тест 10 000 боёв (`30Hz`):
