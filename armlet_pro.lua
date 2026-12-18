@@ -1,4 +1,4 @@
--- Armlet Pro v1.2.2 for Umbrella API v2.0
+-- Armlet Pro v1.2.3 for Umbrella API v2.0
 -- Menu path: Miscellaneous -> In Game -> Armlet Pro
 -- Frame-0 Pipelined Armlet Abuse, True Auto vs Manual HP Threshold (1v1-5v1),
 -- Heal & Shield Abuse Bridging, Pre-Illusion Armlet Enable, Blade Mail Cancel, Big Center Conflict Warning & Fixed HUD
@@ -518,7 +518,7 @@ local L = loc.Get
 local K = {
 	ORDER_ID = "armlet_pro_toggle",
 	DB_KEY = "armlet_pro",
-	VERSION = "v1.2.2",
+	VERSION = "v1.2.3",
 	UPD_HEAD_API = "https://api.github.com/repos/ro33-it/armlet-pro/git/ref/heads/main",
 	UPD_MIRRORS = {
 		{ name = "GitHub Raw", base = "https://raw.githubusercontent.com/ro33-it/armlet-pro/", bust = true },
@@ -532,19 +532,28 @@ local K = {
 	UPD_CHECK_SEC = 300,
 	CHANGELOG = {
 		ru = {
-			"Поддержка улучшенного Армлета — Sabatons of Mordiggian (`item_berserkers_sabatons`, патч 7.42):",
-			"1) Автоматически распознаёт и абузит как обычный **Armlet of Mordiggian** (+25 силы / 550 HP), так и улучшенные **Sabatons of Mordiggian** (+30 силы / 660 HP)",
-			"2) Надёжное определение состояния через `Ability.GetToggleState` + мульти-таблица модификаторов в `OnModifierDestroy`",
-			"3) Симулятор рампы и расчёт выживаемости адаптируются под **+660 HP** (1100 HP/сек) при наличии Sabatons, на HUD-плашке отображается `SABATONS`",
+			"Критическое исправление выживаемости в ближнем бою (против Axe и любого фокуса):",
+			"1) Убрана блокировка сброса от `axe_dunk_floor` (`530 HP`) — раньше симулятор ошибочно считал, что любой сброс умрёт об ульту Акса, и вообще переставал переключать Армлет!",
+			"2) Починена асимметрия окна удержания (`hold_for_hit`): убраны фантомные блокировки на 0.65с и предсказанный ритм; удержание работает только на реальную тычку в ближайшие `<= 0.16с` с безопасным запасом HP (в т.ч. под `Counter Helix`)",
+			"3) Пороговый сброс (`FRAME_THR`) и `POST_HIT` теперь срабатывают прямо в `OnFrame()` с нулевой задержкой + добавлен `PRE_STUN` (сброс ДО прилёта стана/ульты Акса) и авто-переключение `Power Treads → Сила` при низком HP",
 		},
 		en = {
-			"Full support for upgraded Armlet — Sabatons of Mordiggian (`item_berserkers_sabatons`, Patch 7.42):",
-			"1) Automatically detects and abuses both **Armlet of Mordiggian** (+25 STR / 550 HP) and upgraded **Sabatons of Mordiggian** (+30 STR / 660 HP)",
-			"2) Toggle state via `Ability.GetToggleState` + multi-modifier `OnModifierDestroy` detection",
-			"3) Ramp simulator & survival calculation automatically scale to **+660 HP** (1100 HP/s) for Sabatons, with `SABATONS` badge on HUD",
+			"Critical combat survival overhaul (vs Axe & heavy focus):",
+			"1) Removed the `axe_dunk_floor` (`530 HP`) lock inside `eval_toggle_safety` — previously prevented Armlet toggling whenever Axe was near!",
+			"2) Fixed `hold_for_hit` window asymmetry & removed speculative rhythm blocks: holds ONLY for a confirmed incoming hit within `<= 0.16s` when current HP safely tanks it (including Counter Helix buffer)",
+			"3) Threshold reset (`FRAME_THR`) + `POST_HIT` now fire directly inside `OnFrame()` at 0ms frame latency + added `PRE_STUN` (resets BEFORE incoming stuns/Axe dunk hit) & auto `Power Treads → STR` rescue",
 		},
 	},
 	CHANGELOG_HISTORY = {
+		{
+			ver = "v1.2.2",
+			ru = {
+				"Поддержка улучшенного Армлета — Sabatons of Mordiggian (`item_berserkers_sabatons`, патч 7.42)",
+			},
+			en = {
+				"Added upgraded Armlet support — Sabatons of Mordiggian (`item_berserkers_sabatons`, Patch 7.42)",
+			},
+		},
 		{
 			ver = "v1.2.1",
 			ru = {
@@ -988,6 +997,18 @@ local K = {
 		ethereal_blade = { dmg = 350, kind = "magic" },
 	},
 
+	-- Disabling / Culling abilities that warrant a Pre-Stun reset BEFORE landing
+	STUN_THREATS = {
+		sven_storm_bolt = true, skeleton_king_hellfire_blast = true, chaos_knight_chaos_bolt = true,
+		vengefulspirit_magic_missile = true, tiny_avalanche = true, earthshaker_fissure = true,
+		nyx_assassin_impale = true, slardar_slithereen_crush = true, centaur_hoof_stomp = true,
+		axe_culling_blade = true, axe_berserkers_call = true, lina_light_strike_array = true,
+		lion_impale = true, alchemist_unstable_concoction = true, ogre_magi_fireblast = true,
+		rubick_telekinesis = true, primal_beast_rock_throw = true, tusk_walrus_punch = true,
+		sandking_burrowstrike = true, sven_warcry = false, windrunner_shackleshot = true,
+		morphling_adaptive_strike_str = true, hoodwink_bushwhack = true,
+	},
+
 	-- Axe Culling Blade thresholds by level
 	AXE_DUNK_THR = { 250, 350, 450 },
 }
@@ -1199,6 +1220,7 @@ local state = {
 	meas_frame_dt = 0.016,
 	last_heal_at = 0,
 	last_shield_at = 0,
+	last_treads_at = 0,
 	last_stop_at = 0,
 	last_enemy_near = false,
 	last_safe_off = false,
@@ -1253,6 +1275,7 @@ local state = {
 	last_in_danger = false,
 	last_any_proj = false,
 	has_bash_threat = false,
+	has_axe_helix = false,
 
 	-- Dynamic threshold & HUD telemetry
 	dyn_thr = 220,
@@ -2033,6 +2056,25 @@ function H.try_abuse_heal(me, now, hp, thr, danger, threat_dmg, cd, force_emg)
 	return false
 end
 
+function H.try_treads_str_rescue(me, now, hp, danger)
+	if not danger or state.is_sabatons then return false end
+	if hp > 430 then return false end
+	if (now - state.last_treads_at) < 0.16 then return false end
+	if not PowerTreads or type(PowerTreads.GetStats) ~= "function" then return false end
+	if not Enum or not Enum.Attributes or not Enum.Attributes.DOTA_ATTRIBUTE_STRENGTH then return false end
+	local pt = H.get_item_any(me, "item_power_treads", false)
+	if not pt or not Ability.IsReady(pt) then return false end
+	local cur_stat = PowerTreads.GetStats(pt)
+	if cur_stat ~= nil and cur_stat ~= Enum.Attributes.DOTA_ATTRIBUTE_STRENGTH then
+		if H.cast_self_item(me, pt, "none") then
+			state.last_treads_at = now
+			H.dbg("Treads -> STR rescue! HP=" .. tostring(hp))
+			return true
+		end
+	end
+	return false
+end
+
 function H.check_builtin_conflict(now)
 	if not ui.warn_builtin:Get() then
 		state.builtin_conflict = false
@@ -2071,7 +2113,7 @@ function H.update_dots_and_hp(me, now)
 				end
 				state.last_dot_tick_at = now
 			end
-			if delta >= 14 then
+			if delta >= 10 then
 				state.last_hit_at = now
 				state.last_hit_dmg = delta
 				for k, sw in pairs(state.enemy_swings) do
@@ -2182,6 +2224,7 @@ function H.scan_threats(me, now, force_scan)
 	local safe_for_off = true
 	local has_bash_threat = false
 	local has_disable_threat = false
+	local has_axe_helix = false
 	local enemy_aura_dps = 0
 	local hero_cnt = 0
 	local focus_cnt = 0
@@ -2353,6 +2396,16 @@ function H.scan_threats(me, now, force_scan)
 														local af = dunk + 65 + (rtt * 140)
 														if af > axe_floor then axe_floor = af end
 													end
+													if ui.melee_sync:Get() and d <= (c_rng + 180) and Ability.IsInAbilityPhase(ab) and H.is_facing_pos(u, mp, 0.40) then
+														local cp = Ability.GetCastPoint(ab) or 0.30
+														local ckey = idx .. "_" .. an
+														if not state.cast_threats[ckey] then
+															state.cast_threats[ckey] = {
+																unit = u, name = an, dmg = dunk,
+																hit_at = now + cp, expire_at = now + cp + 0.25, is_stun = true,
+															}
+														end
+													end
 												else
 													local info = K.DANGEROUS_CASTS[an]
 													local c_rng = (Ability.GetCastRange and Ability.GetCastRange(ab)) or (info and info.range) or 0
@@ -2381,6 +2434,7 @@ function H.scan_threats(me, now, force_scan)
 																		dmg = mit_s,
 																		hit_at = now + cp,
 																		expire_at = now + cp + 0.25,
+																		is_stun = K.STUN_THREATS[an] == true,
 																	}
 																end
 															end
@@ -2460,6 +2514,12 @@ function H.scan_threats(me, now, force_scan)
 								end
 							end
 
+							if is_hero and not is_illu and d <= 325 then
+								local helix = NPC.GetAbility and NPC.GetAbility(u, "axe_counter_helix")
+								if helix and Ability.GetLevel(helix) > 0 and not NPC.HasState(u, Enum.ModifierState.MODIFIER_STATE_PASSIVES_DISABLED) then
+									has_axe_helix = true
+								end
+							end
 							if unit_threat >= 18 then
 								local contrib = attacking_me and unit_threat or (unit_threat * ((is_hero or is_tower or is_rosh) and 0.85 or 0.60))
 								total_burst = total_burst + contrib
@@ -2537,6 +2597,7 @@ function H.scan_threats(me, now, force_scan)
 	state.max_close_hit = max_close_hit
 	state.enemy_close = close_enemies
 	state.has_bash_threat = has_bash_threat
+	state.has_axe_helix = has_axe_helix
 
 	-- 4. Exact Dual-Threshold Formula:
 	--    Auto Calculation ON -> capped strictly at 500 HP (Armlet max bonus +550 HP)
@@ -2754,7 +2815,7 @@ function H.start_abuse_toggle(me, armlet, is_on, now, reason)
 	local clk = os.clock()
 	local fdt = H.frame_dt()
 	local rtt = H.rtt()
-	if (clk - state.last_order_clk) < math.max(0.036, rtt * 0.45 + fdt) then return false end
+	if (clk - state.last_order_clk) < 0.025 then return false end
 	if not H.can_toggle_now(me, armlet) then return false end
 
 	if not is_on then
@@ -2873,8 +2934,8 @@ function H.collect_imminent_hits(me, now)
 	if ui.proj_sync:Get() then
 		for key, pr in pairs(state.projs) do
 			local eta = pr.impact_at - now
-			if eta >= -0.025 and eta <= 0.68 and (pr.dmg or 0) > 10 then
-				hits[#hits + 1] = { eta = math.max(0, eta), dmg = pr.dmg, src = "proj" }
+			if eta >= -0.025 and eta <= 0.68 and ((pr.dmg or 0) > 10 or pr.is_stun) then
+				hits[#hits + 1] = { eta = math.max(0, eta), dmg = pr.dmg or 0, src = "proj", is_stun = pr.is_stun == true }
 			end
 		end
 		if mp then
@@ -2916,7 +2977,7 @@ function H.collect_imminent_hits(me, now)
 			if ct.unit and Entity.IsAlive(ct.unit) then
 				local eta = ct.hit_at - now
 				if eta >= -0.025 and eta <= 0.65 then
-					hits[#hits + 1] = { eta = math.max(0, eta), dmg = ct.dmg, src = "cast" }
+					hits[#hits + 1] = { eta = math.max(0, eta), dmg = ct.dmg, src = "cast", is_stun = ct.is_stun == true }
 				end
 			end
 		end
@@ -2930,18 +2991,13 @@ function H.collect_imminent_hits(me, now)
 				end
 			end
 		end
-		-- Conservative fallback for active melee attackers & phase-locked attack rhythm
+		-- Only add confirmed active melee windups if OnUnitAnimation missed the sequence (never block on speculative rhythm!)
 		for i = 1, #state.enemy_close do
 			local ce = state.enemy_close[i]
 			if ce and not seen_sw[ce.idx] and ce.unit and Entity.IsAlive(ce.unit) then
 				if (not ce.is_ranged) and NPC.IsAttacking(ce.unit) and ce.dmg > 12 then
-					local rhy = state.enemy_rhythm[ce.idx]
-					if rhy and rhy.next_hit_at and (rhy.next_hit_at - now) > 0 and (rhy.next_hit_at - now) <= 0.45 then
-						hits[#hits + 1] = { eta = rhy.next_hit_at - now, dmg = ce.burst, src = "rhythm" }
-					else
-						local est_pt = H.clamp(0.24 / math.max(0.5, ce.aps), 0.09, 0.28)
-						hits[#hits + 1] = { eta = est_pt, dmg = ce.burst, src = "atk" }
-					end
+					local est_pt = H.clamp(0.24 / math.max(0.5, ce.aps), 0.08, 0.24)
+					hits[#hits + 1] = { eta = est_pt, dmg = ce.dmg, src = "atk" }
 				end
 			end
 		end
@@ -2951,7 +3007,7 @@ function H.collect_imminent_hits(me, now)
 		local iv = math.min(state.dot_fastest_iv, state.dot_measured_iv)
 		if iv >= 0.30 then
 			local until_next = iv - (now - state.last_dot_tick_at)
-			if until_next >= -0.015 and until_next <= 0.25 then
+			if until_next >= -0.015 and until_next <= 0.20 then
 				local dd = math.max(18, state.last_dot_tick_dmg, state.dot_dps * iv)
 				hits[#hits + 1] = { eta = math.max(0, until_next), dmg = dd, src = "dot" }
 			end
@@ -2962,7 +3018,7 @@ function H.collect_imminent_hits(me, now)
 	return hits
 end
 
-function H.eval_toggle_safety(hp, hits, fatal_floor)
+function H.eval_toggle_safety(hp, hits)
 	local ping_out = H.ping_out()
 	local ping_in = H.ping_in()
 	local rtt = ping_out + ping_in
@@ -2973,13 +3029,18 @@ function H.eval_toggle_safety(hp, hits, fatal_floor)
 	local t_on_srv = ping_out + pipe_gap
 	local bonus_hp = state.armlet_bonus_hp or 550
 	local hp_off = math.max(1, hp - bonus_hp)
+	local true_lethal_floor = 12
+	local safe_tank_floor = state.has_axe_helix and 190 or 75
 
-	local toggle_would_die = false
+	local die_in_1hp_gap = false
+	local die_during_ramp = false
 	local cum_toggle_dmg = 0
 	local soon_stay_dmg = 0
 	local all_06s_dmg = 0
 	local soonest_srv = math.huge
 	local soonest_dmg = 0
+	local can_pre_stun = false
+	local ramp_check_win = t_on_srv + 0.22
 
 	for i = 1, #hits do
 		local h = hits[i]
@@ -2988,32 +3049,47 @@ function H.eval_toggle_safety(hp, hits, fatal_floor)
 			soonest_srv = eta_srv
 			soonest_dmg = h.dmg
 		end
-		if eta_srv <= (t_on_srv + 0.14) then
+		-- Symmetric lookahead: compare staying vs toggling over exact same imminent window!
+		if eta_srv <= ramp_check_win then
 			soon_stay_dmg = soon_stay_dmg + h.dmg
 		end
 		if eta_srv <= 0.62 then
 			all_06s_dmg = all_06s_dmg + h.dmg
 		end
-		if eta_srv >= math.max(0.004, t_off_srv - 0.008) then
+		if h.is_stun and eta_srv > (t_on_srv + 0.03) and eta_srv <= 0.55 and hp < (bonus_hp - 35) then
+			can_pre_stun = true
+		end
+		if eta_srv >= math.max(0.003, t_off_srv - 0.008) then
 			if eta_srv <= (t_on_srv + fdt * 0.75) then
 				cum_toggle_dmg = cum_toggle_dmg + h.dmg
-				if (hp_off - cum_toggle_dmg) <= math.max(2, state.axe_dunk_floor) then
-					toggle_would_die = true
+				if (hp_off - cum_toggle_dmg) <= 2 then
+					die_in_1hp_gap = true
 				end
-			elseif eta_srv <= (t_on_srv + 0.58) then
+			elseif eta_srv <= ramp_check_win then
 				cum_toggle_dmg = cum_toggle_dmg + h.dmg
 				local ramp_hp = hp_off + math.min(bonus_hp, ((eta_srv - t_on_srv) / 0.60) * bonus_hp) - cum_toggle_dmg
-				if ramp_hp <= fatal_floor then
-					toggle_would_die = true
+				if ramp_hp <= true_lethal_floor then
+					die_during_ramp = true
 				end
 			end
 		end
 	end
 
+	-- ONLY hold before hit if a confirmed hit lands within <=0.16s, toggling dies on it, AND current HP tanks it safely!
+	local stay_hp_safe = (hp - soon_stay_dmg) > safe_tank_floor
+	local stay_kills_soon = (hp - soon_stay_dmg) <= true_lethal_floor
+	local hold_for_hit = (soonest_srv <= (t_on_srv + 0.14)) and (die_in_1hp_gap or die_during_ramp) and stay_hp_safe
+	if die_in_1hp_gap then
+		can_pre_stun = false
+	end
+
 	return {
-		toggle_would_die = toggle_would_die,
-		stay_kills_soon = (hp - soon_stay_dmg) <= fatal_floor,
-		stay_kills_cycle = (hp - all_06s_dmg) <= fatal_floor,
+		die_in_1hp_gap = die_in_1hp_gap,
+		die_during_ramp = die_during_ramp,
+		hold_for_hit = hold_for_hit,
+		stay_kills_soon = stay_kills_soon,
+		stay_kills_cycle = (hp - all_06s_dmg) <= safe_tank_floor,
+		can_pre_stun = can_pre_stun,
 		soon_stay_dmg = soon_stay_dmg,
 		all_06s_dmg = all_06s_dmg,
 		soonest_srv = soonest_srv,
@@ -3038,7 +3114,7 @@ function H.fast_frame_tick()
 		return
 	end
 
-	-- 2. Detect HP drops on frame 0 for instant emergency ON or POST_HIT reset!
+	-- 2. Detect HP drops on frame 0 for instant emergency ON, POST_HIT, PRE_STUN & FRAME_THR reset!
 	H.update_dots_and_hp(me, now)
 	if not state.last_in_danger then return end
 
@@ -3052,15 +3128,17 @@ function H.fast_frame_tick()
 
 	local cd = Ability.GetCooldown(armlet) or 0
 	if cd > 0.005 or now < state.ramp_until then return end
-	if (now - state.last_hit_at) <= 0.14 then
-		local post_thr = math.min(500, math.max(state.dyn_thr, state.max_close_hit + 55))
-		if hp <= post_thr then
-			local hits = H.collect_imminent_hits(me, now)
-			local fatal_floor = math.max(35, state.axe_dunk_floor)
-			local sim = H.eval_toggle_safety(hp, hits, fatal_floor)
-			if not sim.toggle_would_die then
-				H.start_abuse_toggle(me, armlet, true, now, "POST_HIT")
-			end
+
+	local thr = math.min(state.dyn_thr or 280, 500)
+	local post_thr = math.min(math.max(thr, state.max_close_hit + 55), 500)
+	local just_hit = (now - state.last_hit_at) <= 0.16
+	if (just_hit and hp <= post_thr) or hp <= thr then
+		local hits = H.collect_imminent_hits(me, now)
+		local sim = H.eval_toggle_safety(hp, hits)
+		if sim.can_pre_stun then
+			H.start_abuse_toggle(me, armlet, true, now, "PRE_STUN")
+		elseif (not sim.hold_for_hit) and (not sim.die_in_1hp_gap) then
+			H.start_abuse_toggle(me, armlet, true, now, just_hit and "POST_HIT" or ("FRAME_" .. tostring(thr)))
 		end
 	end
 end
@@ -3092,8 +3170,7 @@ function H.run_armlet_logic(me, armlet, now)
 	state.last_any_proj = any_proj
 
 	local hits = H.collect_imminent_hits(me, now)
-	local fatal_floor = math.max(35, state.axe_dunk_floor)
-	local sim = H.eval_toggle_safety(hp, hits, fatal_floor)
+	local sim = H.eval_toggle_safety(hp, hits)
 	local threat_dmg = math.max(
 		total_soon_dmg,
 		sim.all_06s_dmg,
@@ -3116,12 +3193,13 @@ function H.run_armlet_logic(me, armlet, now)
 		end
 	end
 
-	-- 2. Shield & Heal Bridging (triggers IMMEDIATELY if fatal hit cannot be Armlet-ramped in time!)
-	local force_emg = is_on and sim.toggle_would_die and sim.stay_kills_soon
+	-- 2. Power Treads STR Rescue + Shield & Heal Bridging!
+	H.try_treads_str_rescue(me, now, hp, in_danger)
+	local force_emg = is_on and (sim.die_in_1hp_gap or sim.die_during_ramp) and sim.stay_kills_soon
 	H.try_abuse_shield(me, now, hp, p_thr, in_danger, threat_dmg, cd, force_emg)
 	H.try_abuse_heal(me, now, hp, p_thr, in_danger, threat_dmg, cd, force_emg)
 
-	-- Re-read HP after instant self-heal/shield
+	-- Re-read HP after instant self-heal/shield/treads
 	hp = Entity.GetHealth(me) or hp
 
 	-- 3. Off -> Instant ON on lethal incoming hit / low HP in danger
@@ -3137,12 +3215,14 @@ function H.run_armlet_logic(me, armlet, now)
 			return
 		end
 	elseif in_danger and cd <= 0.005 and now >= state.ramp_until then
-		-- 4. Cheater Hit-Scheduler:
-		--    If toggling now dies at 1 HP / mid-ramp, BUT current HP can tank the imminent hit -> HOLD & reset right AFTER hit lands!
-		if sim.toggle_would_die and (not sim.stay_kills_soon) then
-			-- Deliberately hold ON so current HP absorbs hit -> POST_HIT fires on frame 0 after impact!
-		elseif not sim.toggle_would_die then
-			local just_hit = (now - state.last_hit_at) <= 0.22
+		-- 4. Unlocked Cheater Hit-Scheduler:
+		--    Pre-Stun BEFORE disable lands; Hold <=0.16s ONLY if current HP safely tanks hit; otherwise toggle IMMEDIATELY!
+		if sim.can_pre_stun then
+			if H.start_abuse_toggle(me, armlet, true, now, "PRE_STUN") then return end
+		elseif sim.hold_for_hit then
+			-- Hold ON cleanly so current HP absorbs imminent hit -> instant POST_HIT right after impact!
+		elseif not sim.die_in_1hp_gap then
+			local just_hit = (now - state.last_hit_at) <= 0.20
 			local toggle_thr = math.min(thr, 500)
 			local post_hit_thr = math.min(math.max(toggle_thr, state.max_close_hit + 55), 500)
 			if just_hit and hp <= post_hit_thr then
@@ -5161,6 +5241,7 @@ function script.OnUnitAnimation(data)
 							dmg = mit,
 							hit_at = now + cp,
 							expire_at = now + cp + 0.22,
+							is_stun = K.STUN_THREATS[an] == true,
 						}
 					end
 				end
@@ -5306,6 +5387,7 @@ function script.OnProjectile(data)
 	end
 
 	local dmg = 90
+	local is_stun_proj = false
 	if data.isAttack then
 		if src and Entity.IsNPC(src) then
 			local arm_m = H.armor_mult(me)
@@ -5322,6 +5404,7 @@ function script.OnProjectile(data)
 		local resolved = false
 		if ab then
 			local an = Ability.GetName(ab)
+			if an and K.STUN_THREATS[an] then is_stun_proj = true end
 			local s_amp = (src and Entity.IsNPC(src)) and H.spell_amp(src) or 0
 			local raw_ab = (an and K.ABILITY_DMG[an] and Ability.GetLevelSpecialValueFor(ab, K.ABILITY_DMG[an]))
 				or (Ability.GetDamage and Ability.GetDamage(ab))
@@ -5361,6 +5444,7 @@ function script.OnProjectile(data)
 		speed = speed,
 		dmg = dmg,
 		is_attack = data.isAttack == true,
+		is_stun = is_stun_proj,
 		created_at = now,
 		last_t = now,
 		impact_at = impact_at,

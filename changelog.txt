@@ -1,3 +1,17 @@
+[v1.2.3]
+ru:
+- Критический фикс выживаемости в ближнем бою (против Axe и любого плотного фокуса):
+  - Убрана блокировка сброса от `axe_dunk_floor` (`530 HP`) внутри `eval_toggle_safety` — теперь Абуз никогда не замирает при виде Axe
+  - Исправлена асимметрия `hold_for_hit` (`0.14s` только на реальную подтверждённую тычку с безопасным запасом HP, включая запас под `Counter Helix`), убран фантомный блок по `rhythm`
+  - Пороговый сброс (`FRAME_THR`) и `POST_HIT` работают прямо внутри `OnFrame()` с нулевой задержкой
+  - Добавлен `PRE_STUN` (сброс ДО попадания стана / Culling Blade) и авто-переключение `Power Treads → Сила` при критическом HP
+en:
+- Critical melee survival fix (vs Axe & heavy focus):
+  - Removed the `axe_dunk_floor` (`530 HP`) lock inside `eval_toggle_safety` so Armlet never stalls near Axe
+  - Fixed `hold_for_hit` symmetry (`<= 0.14s` confirmed incoming hit when HP safely tanks it incl. Counter Helix buffer) and removed speculative `rhythm` blocks
+  - Both threshold reset (`FRAME_THR`) and `POST_HIT` execute directly in `OnFrame()` at 0ms frame latency
+  - Added `PRE_STUN` (resets BEFORE incoming stuns / Culling Blade hit) & automatic `Power Treads → STR` rescue
+
 [v1.2.2]
 ru:
 - Добавлена поддержка улучшенного Армлета — **Sabatons of Mordiggian** (`item_berserkers_sabatons`, патч 7.42):
