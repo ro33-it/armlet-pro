@@ -1,4 +1,4 @@
--- Armlet Pro v1.2.1 for Umbrella API v2.0
+-- Armlet Pro v1.2.2 for Umbrella API v2.0
 -- Menu path: Miscellaneous -> In Game -> Armlet Pro
 -- Frame-0 Pipelined Armlet Abuse, True Auto vs Manual HP Threshold (1v1-5v1),
 -- Heal & Shield Abuse Bridging, Pre-Illusion Armlet Enable, Blade Mail Cancel, Big Center Conflict Warning & Fixed HUD
@@ -518,7 +518,7 @@ local L = loc.Get
 local K = {
 	ORDER_ID = "armlet_pro_toggle",
 	DB_KEY = "armlet_pro",
-	VERSION = "v1.2.1",
+	VERSION = "v1.2.2",
 	UPD_HEAD_API = "https://api.github.com/repos/ro33-it/armlet-pro/git/ref/heads/main",
 	UPD_MIRRORS = {
 		{ name = "GitHub Raw", base = "https://raw.githubusercontent.com/ro33-it/armlet-pro/", bust = true },
@@ -532,21 +532,28 @@ local K = {
 	UPD_CHECK_SEC = 300,
 	CHANGELOG = {
 		ru = {
-			"Расчёт предметов врага, ограничение порога 500 HP и починка ШАНС %:",
-			"1) Исправлена ошибка в `scan_threats` (переменная `ping` вместо `rtt` при проверке Axe), из-за которой переставали обновляться порог и `ШАНС %` (зависал на 99%)",
-			"2) Добавлен полный расчёт предметов врага в абузе: `Ethereal Blade`, `Dagon 1–5`, `Shiva's Guard`, `Khanda / Phylactery`, `Parasma / Witch Blade`, `Bloodthorn / Orchid`, `Overwhelming Blink`, `Radiance`, `Spirit Vessel / Urn`, `Mjollnir Static`, `Silver Edge / Shadow Blade`, `Abyssal / Basher` и `Hex (Scythe of Vyse)`",
-			"3) Жёсткое ограничение **500 HP** в ползунке ручного порога и в автоматическом расчёте порога сброса + мгновенный отклик при переключении режима/ползунка",
-			"4) Переработан расчёт выживаемости `ШАНС %`: при наличии врагов или DoT больше не застревает на `99%`, честно учитывает предметы врагов, бурст, дизейблы (Hex/Bash), щиты и хил",
+			"Поддержка улучшенного Армлета — Sabatons of Mordiggian (`item_berserkers_sabatons`, патч 7.42):",
+			"1) Автоматически распознаёт и абузит как обычный **Armlet of Mordiggian** (+25 силы / 550 HP), так и улучшенные **Sabatons of Mordiggian** (+30 силы / 660 HP)",
+			"2) Надёжное определение состояния через `Ability.GetToggleState` + мульти-таблица модификаторов в `OnModifierDestroy`",
+			"3) Симулятор рампы и расчёт выживаемости адаптируются под **+660 HP** (1100 HP/сек) при наличии Sabatons, на HUD-плашке отображается `SABATONS`",
 		},
 		en = {
-			"Enemy items calculation, strict 500 HP threshold cap & Survival % fix:",
-			"1) Fixed `scan_threats` runtime error (`ping` vs `rtt` on Axe check) that froze threshold updates and stuck `Survival %` at `99%`",
-			"2) Added comprehensive enemy items calculation: `Ethereal Blade`, `Dagon 1–5`, `Shiva's Guard`, `Khanda / Phylactery`, `Parasma / Witch Blade`, `Bloodthorn / Orchid`, `Overwhelming Blink`, `Radiance`, `Spirit Vessel / Urn`, `Mjollnir Static`, `Silver Edge / Shadow Blade`, `Abyssal / Basher` & `Scythe of Vyse (Hex)`",
-			"3) Strict **500 HP** cap enforced on both manual HP Threshold slider and Automatic Calculation reset threshold, with instant response when switching modes",
-			"4) Re-calibrated `Survival %`: accurately factors enemy items, burst, Hex/Bash disable risk, DoTs, Shields & Heals without sticking at `99%` in combat",
+			"Full support for upgraded Armlet — Sabatons of Mordiggian (`item_berserkers_sabatons`, Patch 7.42):",
+			"1) Automatically detects and abuses both **Armlet of Mordiggian** (+25 STR / 550 HP) and upgraded **Sabatons of Mordiggian** (+30 STR / 660 HP)",
+			"2) Toggle state via `Ability.GetToggleState` + multi-modifier `OnModifierDestroy` detection",
+			"3) Ramp simulator & survival calculation automatically scale to **+660 HP** (1100 HP/s) for Sabatons, with `SABATONS` badge on HUD",
 		},
 	},
 	CHANGELOG_HISTORY = {
+		{
+			ver = "v1.2.1",
+			ru = {
+				"Полный расчёт предметов врага (E-Blade, Dagon, Shiva, Khanda, Parasma, Bloodthorn, Radiance, Vessel, Hex/Abyssal), потолок порога 500 HP и фикс ШАНС %",
+			},
+			en = {
+				"Full enemy items calculation (E-Blade, Dagon, Shiva, Khanda, Parasma, Bloodthorn, Radiance, Vessel, Hex/Abyssal), strict 500 HP threshold cap & Survival % fix",
+			},
+		},
 		{
 			ver = "v1.2.0",
 			ru = {
@@ -697,7 +704,15 @@ local K = {
 	},
 
 	ITEM_NAME = "item_armlet",
+	ITEM_SABATONS = "item_berserkers_sabatons",
 	MOD_ARMLET = "modifier_item_armlet_unholy_strength",
+	MOD_ARMLET_SET = {
+		modifier_item_armlet_unholy_strength = true,
+		modifier_item_berserkers_sabatons_active = true,
+		modifier_item_berserkers_sabatons_unholy_strength = true,
+		modifier_item_berserkers_sabatons_oath = true,
+		modifier_item_mordiggians_oath = true,
+	},
 	ICON_ARMLET = "panorama/images/items/armlet_png.vtex_c",
 	TICK_SEC = 0.036, -- exact 1 server tick + safety epsilon so OFF & RE-ON never collide in the same tick
 	RAMP_TIME = 0.56, -- real gate is Ability.GetCooldown(armlet) <= 0.005; RAMP_TIME is -wtf safety backup
@@ -1196,6 +1211,8 @@ local state = {
 	pending_recast = nil,
 
 	-- Toggle FSM: nil | "need_re_on" | "watchdog_on"
+	is_sabatons = false,
+	armlet_bonus_hp = 550,
 	toggle_fsm = nil,
 	toggle_off_at = 0,
 	toggle_on_at = 0,
@@ -1742,20 +1759,37 @@ end
 
 function H.get_armlet(me)
 	if not me then return nil end
+	local sab = NPC.GetItem(me, K.ITEM_SABATONS, true)
+	if sab and (not Item.IsItemEnabled or Item.IsItemEnabled(sab)) then
+		state.is_sabatons = true
+		local str_b = (Ability.GetSpecialValueFor and Ability.GetSpecialValueFor(sab, "toggle_bonus_strength"))
+			or (Ability.GetSpecialValueFor and Ability.GetSpecialValueFor(sab, "bonus_strength_active"))
+			or 30
+		state.armlet_bonus_hp = (str_b > 0 and str_b < 80) and (str_b * 22) or 660
+		return sab
+	end
 	local it = NPC.GetItem(me, K.ITEM_NAME, true)
-	if it and Item.IsItemEnabled(it) then
+	if it and (not Item.IsItemEnabled or Item.IsItemEnabled(it)) then
+		state.is_sabatons = false
+		local str_b = (Ability.GetSpecialValueFor and Ability.GetSpecialValueFor(it, "toggle_bonus_strength")) or 25
+		state.armlet_bonus_hp = (str_b > 0 and str_b < 80) and (str_b * 22) or 550
 		return it
 	end
+	state.is_sabatons = false
+	state.armlet_bonus_hp = 550
 	return nil
 end
 
 function H.is_armlet_on(me, armlet)
 	if not me or not armlet then return false end
-	if NPC.HasModifier(me, K.MOD_ARMLET) then
-		return true
-	end
 	if Ability and type(Ability.GetToggleState) == "function" then
-		return Ability.GetToggleState(armlet) == true
+		local ts = Ability.GetToggleState(armlet)
+		if ts ~= nil then return ts == true end
+	end
+	for mod_name in pairs(K.MOD_ARMLET_SET) do
+		if NPC.HasModifier(me, mod_name) then
+			return true
+		end
 	end
 	return false
 end
@@ -2565,7 +2599,7 @@ function H.scan_threats(me, now, force_scan)
 		state.survival_pct = 99
 	else
 		local hp_cushion = math.min(180, math.max(0, hp - state.dyn_thr) * 0.25)
-		local armlet_cap = 500
+		local armlet_cap = math.max(500, (state.armlet_bonus_hp or 550) - 40)
 		local eff_sustain = armlet_cap + (ready_sustain * 0.78) + hp_cushion
 		local dot_threat = (state.dot_active and math.max(95 + state.dot_count * 45, state.dot_dps * 0.65) or 0) + enemy_aura_dps * 0.65
 		local cycle_threat = math.max(cycle_pressure, active_burst * 0.75, immediate_burst * 0.88, total_burst * 0.44, dot_threat)
@@ -2937,7 +2971,8 @@ function H.eval_toggle_safety(hp, hits, fatal_floor)
 	local pipe_gap = ui.pipeline:Get() and math.max(K.TICK_SEC, tick_dt + 0.0025) or (rtt + fdt)
 	local t_off_srv = ping_out
 	local t_on_srv = ping_out + pipe_gap
-	local hp_off = math.max(1, hp - 550)
+	local bonus_hp = state.armlet_bonus_hp or 550
+	local hp_off = math.max(1, hp - bonus_hp)
 
 	local toggle_would_die = false
 	local cum_toggle_dmg = 0
@@ -2967,7 +3002,7 @@ function H.eval_toggle_safety(hp, hits, fatal_floor)
 				end
 			elseif eta_srv <= (t_on_srv + 0.58) then
 				cum_toggle_dmg = cum_toggle_dmg + h.dmg
-				local ramp_hp = hp_off + math.min(550, ((eta_srv - t_on_srv) / 0.60) * 550) - cum_toggle_dmg
+				local ramp_hp = hp_off + math.min(bonus_hp, ((eta_srv - t_on_srv) / 0.60) * bonus_hp) - cum_toggle_dmg
 				if ramp_hp <= fatal_floor then
 					toggle_would_die = true
 				end
@@ -3114,7 +3149,7 @@ function H.run_armlet_logic(me, armlet, now)
 				if H.start_abuse_toggle(me, armlet, true, now, "POST_HIT") then
 					return
 				end
-			elseif hp < 540 and sim.stay_kills_cycle and #hits > 0 then
+			elseif hp < ((state.armlet_bonus_hp or 550) - 10) and sim.stay_kills_cycle and #hits > 0 then
 				if H.start_abuse_toggle(me, armlet, true, now, "PRE_DODGE") then
 					return
 				end
@@ -4740,7 +4775,7 @@ function R.draw_hud_pill(me, armlet, scr, now)
 	local font_b = R.font_b or R.f_bold
 	local font_n = R.font_n or R.f_reg
 
-	local title = "ARMLET  " .. status_txt
+	local title = (state.is_sabatons and "SABATONS  " or "ARMLET  ") .. status_txt
 	local dt_t = state.dot_active and L("arp_ui_dot") or ""
 	local net_t = string.format("%dms · %dfps", math.floor(H.ping() * 1000 + 0.5), math.floor(1.0 / H.frame_dt() + 0.5))
 	local thr_txt
@@ -5371,7 +5406,8 @@ function script.OnModifierDestroy(npc, mod)
 	if not npc or not mod then return end
 	local me = Heroes.GetLocal()
 	if not me or not H.same_entity(npc, me) then return end
-	if Modifier.GetName and Modifier.GetName(mod) == K.MOD_ARMLET then
+	local mn = Modifier.GetName and Modifier.GetName(mod)
+	if mn and K.MOD_ARMLET_SET[mn] then
 		local armlet = H.get_armlet(me)
 		if armlet and H.can_toggle_now(me, armlet) then
 			local now = H.now()

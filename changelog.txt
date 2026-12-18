@@ -1,3 +1,15 @@
+[v1.2.2]
+ru:
+- Добавлена поддержка улучшенного Армлета — **Sabatons of Mordiggian** (`item_berserkers_sabatons`, патч 7.42):
+  - Автоматически определяет и абузит как `item_armlet` (+25 силы / 550 HP), так и `item_berserkers_sabatons` (+30 силы / 660 HP)
+  - Состояние переключения определяется через `Ability.GetToggleState` + расширенную таблицу модификаторов `MOD_ARMLET_SET`
+  - Симулятор рампы (`eval_toggle_safety`) и расчёт выживаемости масштабируются под `+660 HP` (1100 HP/сек), на HUD-плашке отображается `SABATONS`
+en:
+- Added support for upgraded Armlet — **Sabatons of Mordiggian** (`item_berserkers_sabatons`, Patch 7.42):
+  - Automatically detects and abuses both `item_armlet` (+25 STR / 550 HP) and `item_berserkers_sabatons` (+30 STR / 660 HP)
+  - Toggle state detected via `Ability.GetToggleState` + expanded `MOD_ARMLET_SET` modifier table
+  - Ramp simulator (`eval_toggle_safety`) & survival calculation scale to `+660 HP` (1100 HP/s), with `SABATONS` status header on HUD
+
 [v1.2.1]
 ru:
 - Исправлена ошибка в `scan_threats` (переменная `ping` вместо `rtt` рядом с Axe), из-за которой перестали обновляться порог и `ШАНС %` (зависал на 99%)
