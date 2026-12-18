@@ -1,3 +1,17 @@
+[v1.3.2]
+ru:
+- Максимальная программная компенсация сетевых, тиковых и DoT-ограничений:
+  - Учёт тикрейта (`tick_dt`), пинга (`ping_out` + `frame_dt`) и джиттера в окне `OFF -> RE-ON`, плюс защита `Watchdog` от слепого повторного `TOGGLE` раньше полного `RTT`
+  - По-модификаторный трекер всех активных DoT (`state.dot_timers` с фазой каждого дебаффа через `CreationTime`) + снято ограничение `dot_count == 1 / melee == 0` в `is_safe_toggle_window`: защита от множественных и быстрых DoT с учётом `magic_mult`
+  - Точный учёт снижения хила (`H.get_heal_mult`: Spirit Vessel, Skadi, Shiva's Guard, Ice Blast и свойства модификаторов) при расчёте `ready_sustain` и прожиме хил-предметов
+  - Разделены `in_danger` (Auto-ON / защита от Auto-OFF) и `in_abuse_threat` (переключение OFF->ON только при реальной угрозе, без холостых циклов после выхода из боя)
+en:
+- Maximum compensation for network, tickrate & DoT constraints:
+  - Server-quantized `tick_dt` + `ping_out` + `frame_dt` `OFF -> RE-ON` gap checks in `eval_toggle_safety` + safer high-ping `Watchdog` anti-double-toggle guard
+  - Per-modifier DoT phase tracker (`state.dot_timers` via `CreationTime`) & removed `dot_count == 1 / melee == 0` restriction in `is_safe_toggle_window` for multi/fast DoTs with live `magic_mult`
+  - Live heal-reduction calculation (`H.get_heal_mult`: Spirit Vessel, Skadi, Shiva, Ice Blast & modifier properties) in sustain pool & `try_abuse_heal`
+  - Split `in_danger` vs `in_abuse_threat` so Armlet never cycles idly out of combat when no enemies, projectiles, or DoTs threaten
+
 [v1.3.1]
 ru:
 - Архитектурный рефакторинг движка и таймингов:

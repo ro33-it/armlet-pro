@@ -518,7 +518,7 @@ local L = loc.Get
 local K = {
 	ORDER_ID = "armlet_pro_toggle",
 	DB_KEY = "armlet_pro",
-	VERSION = "v1.3.1",
+	VERSION = "v1.3.2",
 	UPD_HEAD_API = "https://api.github.com/repos/ro33-it/armlet-pro/git/ref/heads/main",
 	UPD_MIRRORS = {
 		{ name = "GitHub Raw", base = "https://raw.githubusercontent.com/ro33-it/armlet-pro/", bust = true },
@@ -532,21 +532,30 @@ local K = {
 	UPD_CHECK_SEC = 300,
 	CHANGELOG = {
 		ru = {
-			"Архитектурный рефакторинг движка и таймингов (`v1.3.1`):",
-			"1) Суб-кадровый цикл `H.combat_step` вынесен в `OnFrame()` (с дедупом по `os.clock()` и страховкой в `OnUpdate()`) — 0 мс задержка реакции на урон и `RE-ON` при любом FPS/пинге",
-			"2) Единый счётчик попыток FSM (`toggle_attempt` / `re_on_sent_attempt`) и единые часы `os.clock()` в `tick_toggle_fsm` и `OnModifierDestroy`, плюс `OnModifierCreate` для мгновенного снятия замка по реальному модификатору Армлета",
-			"3) Убран `ramp_until` с `OFF`-гейта (только реальный КД `cd <= 0.005` и защита от Ice Blast) — абуз работает сразу после ручного или боевого включения",
-			"4) Урезана «липкость» угроз (`peak_thr` `1.25s -> 0.30s`, `hold_res` `1.5s -> 0.35s`), убраны ложные `POST_HIT` и блокировки `hold_for_hit` от спекулятивных замахов, `SetCallback(..., true)` перенесены строго после `state` и `H` + добавлена подробная отладка `arp_debug`",
+			"Максимальная компенсация сетевых и игровых ограничений (`v1.3.2`):",
+			"1) Компенсация тикрейта и джиттера (`ping_out` + `tick_dt` + `frame_dt`): расширен учёт границы окна `OFF -> RE-ON` в `eval_toggle_safety` и защищён `Watchdog` от слепого двойного `TOGGLE` при высоком пинге",
+			"2) По-модификаторный трекер всех DoT (`state.dot_timers` с фазой каждого дебаффа через `CreationTime`) и снято ограничение `dot_count == 1 / melee == 0` в `is_safe_toggle_window`: работает против любого числа DoT (яд, урна, радианс, горение) и быстрых DoT, учитывая реальный `magic_mult`",
+			"3) Точный учёт снижения хила (`H.get_heal_mult`: `Spirit Vessel`, `Skadi`, `Shiva's Guard`, `Ice Blast` и свойство регена/хила) при расчёте `ready_sustain` и прожиме хил-предметов",
+			"4) Разделены `in_danger` (Auto-ON / защита от Auto-OFF) и `in_abuse_threat` — скрипт больше не дёргает Армлет вхолостую после выхода из боя без врагов, снарядов и DoT",
 		},
 		en = {
-			"Architectural engine & timing overhaul (`v1.3.1`):",
-			"1) Moved `H.combat_step` toggle/FSM execution into sub-frame `OnFrame()` (deduplicated via `os.clock()`, backed up by `OnUpdate()`) for instant Frame-0 response across FPS/ping jitter",
-			"2) Unified `toggle_attempt` counter & `os.clock()` FSM across `OnModifierDestroy`, `OnModifierCreate` (instant real-modifier unlock) and `tick_toggle_fsm` — zero dual-path races or stale `cd > 0.10` locks",
-			"3) Removed artificial `ramp_until` gate from `OFF` toggling (strictly gated by real item `cd <= 0.005` and AA Ice Blast)",
-			"4) Trimmed threat stickiness (`peak_thr` `1.25s -> 0.30s`, `hold_res` `1.5s -> 0.35s`), filtered speculative `atk` out of `hold_for_hit` / `stay_kills_soon` and guarded `POST_HIT` during FSM transitions, moved `SetCallback(..., true)` strictly after `state` & `H` init + added `arp_debug` gate diagnostics",
+			"Maximum compensation for network, tick & DoT limits (`v1.3.2`):",
+			"1) Tickrate & jitter compensation (`ping_out` + `tick_dt` + `frame_dt`): tight server-quantized `OFF -> RE-ON` window checks in `eval_toggle_safety` + safer high-ping `Watchdog` anti-double-toggle guard",
+			"2) Per-modifier DoT phase tracking (`state.dot_timers` via `CreationTime`) & removed `dot_count == 1 / melee == 0` restriction in `is_safe_toggle_window`: protects against multi/fast DoTs with live magic resistance",
+			"3) Live heal-reduction calculation (`H.get_heal_mult`: Spirit Vessel, Skadi, Shiva, Ice Blast & modifier properties) in sustain pool & `try_abuse_heal`",
+			"4) Split `in_danger` vs `in_abuse_threat` so Armlet never cycles needlessly out of combat without enemies, projectiles, or DoTs",
 		},
 	},
 	CHANGELOG_HISTORY = {
+		{
+			ver = "v1.3.1",
+			ru = {
+				"Суб-кадровый цикл `OnFrame`, единый счётчик попыток FSM, `OnModifierCreate`, снятие `ramp_until` с OFF-гейта и урезанная «липкость» угроз",
+			},
+			en = {
+				"Sub-frame `OnFrame` execution, unified `attempt_id` FSM, `OnModifierCreate` unlock, removed `ramp_until` OFF-gate & trimmed threat stickiness",
+			},
+		},
 		{
 			ver = "v1.3.0",
 			ru = {
@@ -1264,14 +1273,16 @@ local state = {
 	last_hp = nil,
 	last_hp_time = 0,
 
-	-- DoT tick tracker (auto-learns exact tick interval & live DPS from HP drops!)
+	-- DoT tick tracker (per-modifier phase + live DPS from HP drops!)
 	dot_active = false,
 	dot_fastest_iv = 1.0,
 	dot_count = 0,
+	dot_timers = {},
 	last_dot_tick_at = 0,
 	dot_measured_iv = 1.0,
 	last_dot_tick_dmg = 0,
 	dot_dps = 0,
+	heal_mult = 1.0,
 	last_damage_at = 0,
 
 	-- Incoming projectile, cast & melee swing/rhythm threat pools
@@ -1777,10 +1788,35 @@ function H.get_shield_absorb(me)
 	return absorb
 end
 
+function H.get_heal_mult(me)
+	if not me then return 1.0 end
+	if state.ice_blast_active then return 0.0 end
+	local mult = 1.0
+	if NPC.HasModifier then
+		if NPC.HasModifier(me, "modifier_item_spirit_vessel_damage") then mult = mult * 0.55 end
+		if NPC.HasModifier(me, "modifier_item_skadi_slow") then mult = mult * 0.60 end
+		if NPC.HasModifier(me, "modifier_item_shivas_guard_aura") then mult = mult * 0.75 end
+		if NPC.HasModifier(me, "modifier_venomancer_noxious_plague_primary") then mult = mult * 0.70 end
+		if NPC.HasModifier(me, "modifier_drow_ranger_frost_arrows_hypothermia") then mult = mult * 0.75 end
+	end
+	if NPC.GetModifierProperty and Enum and Enum.ModifierFunction then
+		local fn = Enum.ModifierFunction.MODIFIER_PROPERTY_HEAL_AMPLIFY_PERCENTAGE_TARGET
+			or Enum.ModifierFunction.MODIFIER_PROPERTY_HP_REGEN_AMPLIFY_PERCENTAGE
+		if fn then
+			local amp = NPC.GetModifierProperty(me, fn) or 0
+			if amp < 0 and amp >= -95 then
+				mult = math.min(mult, math.max(0.05, 1.0 + amp / 100.0))
+			end
+		end
+	end
+	return H.clamp(mult, 0.0, 1.5)
+end
+
 function H.get_ready_sustain_pool(me, active_absorb)
 	local pool = active_absorb or 0
 	if not me then return pool end
 	local mana = NPC.GetMana(me) or 0
+	local hm = state.heal_mult or H.get_heal_mult(me)
 
 	if ui.abuse_shields then
 		local s_vals = {
@@ -1803,7 +1839,7 @@ function H.get_ready_sustain_pool(me, active_absorb)
 		end
 	end
 
-	if ui.abuse_heals and not state.ice_blast_active then
+	if ui.abuse_heals and (not state.ice_blast_active) and hm > 0.05 then
 		local h_vals = {
 			["Guardian Greaves"] = { item = "item_guardian_greaves", v = 320 },
 			["Mekansm"] = { item = "item_mekansm", v = 250 },
@@ -1824,9 +1860,9 @@ function H.get_ready_sustain_pool(me, active_absorb)
 				if it and Ability.IsReady(it) and (Ability.GetManaCost(it) or 0) <= mana then
 					if hp_sp.charges then
 						local ch = (Item.GetCurrentCharges and Item.GetCurrentCharges(it)) or 0
-						if ch > 0 then pool = pool + math.min(350, ch * hp_sp.charges) end
+						if ch > 0 then pool = pool + math.min(350, ch * hp_sp.charges) * hm end
 					else
-						pool = pool + (hp_sp.v or 150)
+						pool = pool + (hp_sp.v or 150) * hm
 					end
 				end
 			end
@@ -2096,7 +2132,7 @@ function H.try_abuse_shield(me, now, hp, thr, danger, threat_dmg, cd, force_emg)
 end
 
 function H.try_abuse_heal(me, now, hp, thr, danger, threat_dmg, cd, force_emg)
-	if not danger or state.ice_blast_active then return false end
+	if not danger or state.ice_blast_active or (state.heal_mult or 1.0) <= 0.05 then return false end
 	if (now - state.last_heal_at) < 0.22 then return false end
 	if NPC.IsStunned(me) or NPC.HasState(me, Enum.ModifierState.MODIFIER_STATE_MUTED)
 		or NPC.HasState(me, Enum.ModifierState.MODIFIER_STATE_HEXED)
@@ -2231,6 +2267,7 @@ function H.update_dots_and_hp(me, now, is_on)
 	local ice_blast = false
 	local dot_cnt = 0
 	local fastest_iv = 1.5
+	local active_dots = {}
 	local mods = NPC.GetModifiers(me)
 	if mods then
 		for i = 1, #mods do
@@ -2244,6 +2281,10 @@ function H.update_dots_and_hp(me, now, is_on)
 				if iv then
 					dot_cnt = dot_cnt + 1
 					if iv < fastest_iv then fastest_iv = iv end
+					local c_t = (Modifier.GetCreationTime and Modifier.GetCreationTime(m)) or nil
+					local prev = state.dot_timers[mn]
+					local anchor = (c_t and c_t > 0 and c_t <= now) and c_t or (prev and prev.anchor or now)
+					active_dots[mn] = { iv = iv, anchor = anchor }
 				end
 			end
 		end
@@ -2252,6 +2293,8 @@ function H.update_dots_and_hp(me, now, is_on)
 	state.dot_active = dot_cnt > 0
 	state.dot_count = dot_cnt
 	state.dot_fastest_iv = fastest_iv
+	state.dot_timers = active_dots
+	state.heal_mult = H.get_heal_mult(me)
 	if dot_cnt > 0 then
 		state.last_combat_at = now
 	end
@@ -3036,13 +3079,14 @@ function H.tick_toggle_fsm(me, armlet, is_on, now)
 			return false
 		end
 		if clk >= state.watchdog_until_clk then
-			if (not is_on) and (not has_mod) and H.can_toggle_now(me, armlet) and cd <= 0.005 then
+			-- Wait slightly longer than full RTT before blind re-toggle to prevent accidental OFF on high ping
+			if (not is_on) and (not has_mod) and H.can_toggle_now(me, armlet) and cd <= 0.005 and since_on >= (rtt + fdt * 2 + 0.05) then
 				H.send_armlet_toggle(me, armlet)
 				state.toggle_on_at = now
 				state.toggle_on_clk = clk
 				state.ramp_until = now + K.RAMP_TIME
-				state.watchdog_until = now + rtt + fdt * 2 + 0.065
-				state.watchdog_until_clk = clk + rtt + fdt * 2 + 0.065
+				state.watchdog_until = now + rtt + fdt * 2 + 0.095
+				state.watchdog_until_clk = clk + rtt + fdt * 2 + 0.095
 				state.last_order_at = now
 				state.last_order_clk = clk
 				H.dbg("Armlet Watchdog #" .. tostring(state.toggle_attempt) .. ": recovered stuck-OFF -> ON!")
@@ -3133,13 +3177,28 @@ function H.collect_imminent_hits(me, now)
 		end
 	end
 
-	if ui.dot_sync:Get() and state.dot_active and state.last_dot_tick_at > 0 then
-		local iv = math.min(state.dot_fastest_iv, state.dot_measured_iv)
-		if iv >= 0.30 then
-			local until_next = iv - (now - state.last_dot_tick_at)
-			if until_next >= -0.015 and until_next <= 0.20 then
-				local dd = math.max(18, state.last_dot_tick_dmg, state.dot_dps * iv)
-				hits[#hits + 1] = { eta = math.max(0, until_next), dmg = dd, src = "dot" }
+	if ui.dot_sync:Get() and state.dot_active then
+		local dot_added = false
+		local mag_m = H.magic_mult(me)
+		local per_dmg = math.max(16 * mag_m, state.last_dot_tick_dmg, state.dot_dps * math.max(0.20, state.dot_fastest_iv) / math.max(1, state.dot_count))
+		if state.last_dot_tick_at > 0 then
+			local iv = math.min(state.dot_fastest_iv, state.dot_measured_iv)
+			if iv >= 0.15 then
+				local until_next = iv - (now - state.last_dot_tick_at)
+				if until_next >= -0.015 and until_next <= 0.22 then
+					hits[#hits + 1] = { eta = math.max(0, until_next), dmg = math.max(per_dmg, state.dot_dps * iv), src = "dot" }
+					dot_added = true
+				end
+			end
+		end
+		if not dot_added and state.dot_timers then
+			for _, dt_info in pairs(state.dot_timers) do
+				local iv = dt_info.iv or 1.0
+				local elapsed = math.max(0, now - (dt_info.anchor or now))
+				local rem = iv - (elapsed % iv)
+				if rem <= 0.22 then
+					hits[#hits + 1] = { eta = math.max(0, rem), dmg = per_dmg, src = "dot" }
+				end
 			end
 		end
 	end
@@ -3156,7 +3215,7 @@ function H.eval_toggle_safety(hp, hits)
 	local tick_dt = (GlobalVars and GlobalVars.GetIntervalPerTick and GlobalVars.GetIntervalPerTick()) or 0.0333
 	local pipe_gap = ui.pipeline:Get() and math.max(K.TICK_SEC, tick_dt + 0.016) or (rtt + fdt)
 	local t_off_srv = ping_out
-	local t_on_srv = ping_out + pipe_gap
+	local t_on_srv = ping_out + pipe_gap + tick_dt * 0.5
 	local bonus_hp = state.armlet_bonus_hp or 550
 	local hp_off = math.max(1, hp - bonus_hp)
 	local true_lethal_floor = 25
@@ -3207,10 +3266,10 @@ function H.eval_toggle_safety(hp, hits)
 		end
 	end
 
-	-- ONLY hold before hit if a confirmed hit lands within <=0.11s, toggling dies on it, AND current HP tanks it safely!
+	-- ONLY hold before hit if a confirmed hit lands within <=0.095s, toggling dies on it, AND current HP tanks it safely!
 	local stay_hp_safe = (hp - soon_stay_dmg) > safe_tank_floor
 	local stay_kills_soon = soon_stay_dmg > 0 and (hp - soon_stay_dmg) <= true_lethal_floor
-	local hold_for_hit = (soonest_srv <= (t_on_srv + 0.11)) and (die_in_1hp_gap or die_during_ramp) and stay_hp_safe
+	local hold_for_hit = (soonest_srv <= (t_on_srv + 0.095)) and (die_in_1hp_gap or die_during_ramp) and stay_hp_safe
 	if die_in_1hp_gap or die_during_ramp then
 		can_pre_stun = false
 	end
@@ -3231,19 +3290,39 @@ function H.eval_toggle_safety(hp, hits)
 end
 
 function H.is_safe_toggle_window(hp, now, any_proj, proj_eta, proj_dmg, melee_dmg)
-	-- Only wait <= 48ms for a survivable ranged projectile right about to land when no melee threatens
-	if ui.proj_sync:Get() and any_proj and (melee_dmg or 0) <= 0 and proj_eta > 0.00 and proj_eta < 0.048 and proj_dmg > 20 then
-		if (hp - proj_dmg) > math.max(120, state.max_close_hit + 55) then
+	local fdt = H.frame_dt()
+	local gap_pad = (ui.pipeline:Get() and 0.052 or H.rtt()) + fdt
+	-- Wait briefly for a survivable ranged projectile landing right inside our toggle window
+	if ui.proj_sync:Get() and any_proj and (melee_dmg or 0) <= 0 and proj_eta > 0.00 and proj_eta <= gap_pad and proj_dmg > 20 then
+		if (hp - proj_dmg) > math.max(110, state.max_close_hit + 50) then
 			return false
 		end
 	end
-	if ui.dot_sync:Get() and state.dot_active and state.dot_count == 1 and (not any_proj) and (melee_dmg or 0) <= 0 and hp > 200 then
-		local iv = math.min(state.dot_fastest_iv, state.dot_measured_iv)
-		if iv >= 0.70 then
-			local since_tick = now - state.last_dot_tick_at
-			local until_next = iv - since_tick
-			if since_tick > 0.15 and until_next > 0.00 and until_next <= 0.045 then
-				return false
+	-- Sync with ALL active DoTs (even multiple DoTs or in melee!): wait <=55ms for an imminent survivable DoT tick
+	if ui.dot_sync:Get() and state.dot_active and not any_proj then
+		local dot_win = math.min(0.055, gap_pad)
+		local tick_est = math.max(18, state.last_dot_tick_dmg, state.dot_dps * math.max(0.20, state.dot_fastest_iv))
+		if (hp - tick_est) > 45 then
+			if state.last_dot_tick_at > 0 then
+				local iv = math.min(state.dot_fastest_iv, state.dot_measured_iv)
+				if iv >= 0.45 then
+					local since_tick = now - state.last_dot_tick_at
+					local until_next = iv - since_tick
+					if since_tick > 0.12 and until_next > 0.00 and until_next <= dot_win then
+						return false
+					end
+				end
+			end
+			if state.dot_timers then
+				for _, dt_info in pairs(state.dot_timers) do
+					local iv = dt_info.iv or 1.0
+					if iv >= 0.45 then
+						local rem = iv - (math.max(0, now - (dt_info.anchor or now)) % iv)
+						if rem > 0.00 and rem <= dot_win then
+							return false
+						end
+					end
+				end
 			end
 		end
 	end
@@ -3278,6 +3357,8 @@ function H.run_armlet_logic(me, armlet, now)
 		state.protect_thr = thr
 	end
 	local in_danger = enemy_near or any_proj or state.dot_active or ((now - state.last_damage_at) <= 2.6)
+	-- Active toggle cycling ONLY when real threat exists (no idle spamming 2s after escaping fight!)
+	local in_abuse_threat = enemy_near or any_proj or state.dot_active or ((now - state.last_damage_at) <= 0.50)
 	state.last_in_danger = in_danger
 	state.last_any_proj = any_proj
 
@@ -3319,10 +3400,10 @@ function H.run_armlet_logic(me, armlet, now)
 				if H.start_abuse_toggle(me, armlet, false, now, "PROJ_ON") then return end
 			end
 		end
-		if in_danger and hp <= p_thr and H.start_abuse_toggle(me, armlet, false, now, "LOW_HP_ON") then
+		if in_abuse_threat and hp <= p_thr and H.start_abuse_toggle(me, armlet, false, now, "LOW_HP_ON") then
 			return
 		end
-	elseif in_danger and cd <= 0.005 then
+	elseif in_abuse_threat and cd <= 0.005 then
 		local bonus_hp = state.armlet_bonus_hp or 550
 		-- Emergency toggle if confirmed incoming swing/spell/projectile would kill if we stay!
 		if sim.stay_kills_soon and hp < (bonus_hp - 10) then
@@ -3356,7 +3437,7 @@ function H.run_armlet_logic(me, armlet, now)
 		elseif hp <= math.min(thr, 500) then
 			H.dbg_gate("hold_hit", string.format("hold_for_hit HP=%d soonest=%.3fs dmg=%d", hp, sim.soonest_srv or 0, math.floor(sim.soonest_dmg or 0)))
 		end
-	elseif in_danger and hp <= math.min(thr, 500) and cd > 0.005 then
+	elseif in_abuse_threat and hp <= math.min(thr, 500) and cd > 0.005 then
 		H.dbg_gate("cd_lowhp", string.format("in_danger HP=%d <= thr=%d waiting cd=%.3fs", hp, math.min(thr, 500), cd))
 	end
 
