@@ -518,7 +518,7 @@ local L = loc.Get
 local K = {
 	ORDER_ID = "armlet_pro_toggle",
 	DB_KEY = "armlet_pro",
-	VERSION = "v1.3.5",
+	VERSION = "v1.3.6",
 	UPD_HEAD_API = "https://api.github.com/repos/ro33-it/armlet-pro/git/ref/heads/main",
 	UPD_MIRRORS = {
 		{ name = "GitHub Raw", base = "https://raw.githubusercontent.com/ro33-it/armlet-pro/", bust = true },
@@ -532,19 +532,28 @@ local K = {
 	UPD_CHECK_SEC = 300,
 	CHANGELOG = {
 		ru = {
-			"Критический фикс по разбору `#4` (`1575.166 -> 1575.473 -> 1575.794`) из последнего `debug.log` (`v1.3.5`):",
-			"1) Устранена причина промаха `RE-ON` в одном тике на границе `33.3 мс`: минимальный зазор `OFF -> RE-ON` увеличен с `42 мс` до `56–68 мс` (надёжные 2 серверных тика, даже при джиттере и чужой очереди `[Reset FrontOrder]`), чтобы `OFF` и `RE-ON` никогда не схлопывались",
-			"2) Исправлен досрочный сброс `watchdog_on` / `auto_on_wait` по одному только `cd > 0.04`: замок теперь снимается ТОЛЬКО при `has_mod` или `(is_on and cd > 0.04)` — если предмет оказался `OFF` с КД, замок больше не сбрасывается",
-			"3) В `start_abuse_toggle` (`LOW_HP_ON` / `PROJ_ON`) добавлена проверка `cd <= 0.005`, чтобы не стрелять впустую по активному КД Армлета и не блокировать `auto_on_wait`",
+			"Критический фикс по третьему `debug.log` (случай `#14` `2129.800` и `#12` `2108.366`, `v1.3.6`):",
+			"1) Пойман и закрыт баг в `OnUnitAnimation` (`Auto-ON: Attack animation` на строке `8285`): коллбэки `OnUnitAnimation` и `OnPrepareUnitOrders` НЕ проверяли `on_echo_lock` / `recover_until_clk` / `cd <= 0.005`, поэтому в `#14` через `241 мс` после `RE-ON` `Auto-ON: Attack animation` сам выключил Армлет обратно! Вынесен единый строгий гейт `H.can_auto_on_now` для всех 4 точек `Auto-ON` и `Pre-Enable`",
+			"2) Задержка `Watchdog` поднята до `max(0.36s, rtt + fdt * 3 + 0.22s)`, чтобы при джиттере ответа он никогда не перещёлкивал уже включившийся на сервере Армлет (случай `#12`)",
+			"3) `on_echo_lock` расширен до `max(0.36s, rtt + 0.22s)` + учёт `recover_until_clk` для `LOW_HP_ON` / `PROJ_ON`",
 		},
 		en = {
-			"Critical fix from `#4` trace (`1575.166 -> 1575.473 -> 1575.794`) in latest `debug.log` (`v1.3.5`):",
-			"1) Eliminated server-tick collision at `33.3ms` boundary: widened `OFF -> RE-ON` gap from `42ms` to `56–68ms` (safe 2-tick separation across jitter & external `[Reset FrontOrder]` queues)",
-			"2) Fixed `watchdog_on` / `auto_on_wait` unlocking on `cd > 0.04` while still `OFF`: now unlocks strictly on `has_mod` or `(is_on and cd > 0.04)`",
-			"3) Added `cd <= 0.005` guard to `LOW_HP_ON` / `PROJ_ON` inside `start_abuse_toggle` so ON triggers never fire into an active cooldown or stall `auto_on_wait`",
+			"Critical fix from third live `debug.log` (`#14` `2129.800` & `#12` `2108.366`, `v1.3.6`):",
+			"1) Fixed `Auto-ON: Attack animation` (`line 8285`) & `OnPrepareUnitOrders` bypassing `on_echo_lock` / `recover_until_clk` / `cd <= 0.005`, which flipped Armlet OFF just `241ms` after `RE-ON #14`: unified all 4 `Auto-ON` & `Pre-Enable` sites under strict `H.can_auto_on_now`",
+			"2) Raised `Watchdog` wait to `max(0.36s, rtt + fdt * 3 + 0.22s)` to prevent blind flips under server ack jitter (case `#12`)",
+			"3) Widened `on_echo_lock` to `max(0.36s, rtt + 0.22s)` + `recover_until_clk` protection on `LOW_HP_ON` / `PROJ_ON`",
 		},
 	},
 	CHANGELOG_HISTORY = {
+		{
+			ver = "v1.3.5",
+			ru = {
+				"Увеличен зазор `OFF -> RE-ON` до 2 тиков (`56–68 мс`), анлок `watchdog_on` только при `is_on and cd > 0.04`, добавлен `cd <= 0.005` в `LOW_HP_ON`",
+			},
+			en = {
+				"Widened `OFF -> RE-ON` gap to 2 ticks (`56–68ms`), required `is_on` with `cd > 0.04` unlock, added `cd <= 0.005` guard to `LOW_HP_ON`",
+			},
+		},
 		{
 			ver = "v1.3.4",
 			ru = {
@@ -1980,6 +1989,18 @@ function H.can_toggle_now(me, armlet)
 	return true
 end
 
+function H.can_auto_on_now(me, armlet, clk)
+	if not me or not armlet or state.toggle_fsm ~= nil then return false end
+	if H.has_armlet_mod(me) or H.is_armlet_on(me, armlet) then return false end
+	local rtt = H.rtt()
+	if (clk - (state.toggle_on_clk or 0)) < math.max(0.38, rtt + 0.22) then return false end
+	if (clk - (state.last_order_clk or 0)) < math.max(0.20, rtt * 0.5 + 0.14) then return false end
+	if (clk - (state.auto_off_clk or 0)) < 0.45 then return false end
+	if clk < (state.recover_until_clk or 0) then return false end
+	if (Ability.GetCooldown(armlet) or 0) > 0.005 then return false end
+	return H.can_toggle_now(me, armlet)
+end
+
 function H.send_armlet_toggle(me, armlet)
 	if not me or not armlet then return false end
 	local pl = Players.GetLocal()
@@ -3082,7 +3103,7 @@ function H.complete_re_on(me, armlet, is_on, now, src_tag)
 				state.ramp_until = now + K.RAMP_TIME
 				-- Allow full +550/+660 HP Armlet strength ramp (0.60s) before starting another OFF->ON cycle!
 				state.recover_until_clk = clk + 0.59
-				local wd_wait = math.max(0.28, rtt + fdt * 3 + 0.18)
+				local wd_wait = math.max(0.36, rtt + fdt * 3 + 0.22)
 				state.watchdog_until = now + wd_wait
 				state.watchdog_until_clk = clk + wd_wait
 				state.last_order_at = now
@@ -3148,7 +3169,7 @@ function H.tick_toggle_fsm(me, armlet, is_on, now)
 				state.toggle_on_clk = clk
 				state.ramp_until = now + K.RAMP_TIME
 				state.recover_until_clk = clk + 0.59
-				local wd_wait = math.max(0.28, rtt + fdt * 3 + 0.18)
+				local wd_wait = math.max(0.36, rtt + fdt * 3 + 0.22)
 				state.watchdog_until = now + wd_wait
 				state.watchdog_until_clk = clk + wd_wait
 				state.last_order_at = now
@@ -3464,7 +3485,8 @@ function H.run_armlet_logic(me, armlet, now)
 	local clk_now = os.clock()
 	local lead = (ui.pipeline:Get() and (0.14 + rtt * 0.5 + fdt * 1.5) or (0.14 + rtt + fdt * 1.5)) + H.ping_in()
 	local fatal_floor = math.max(45, state.axe_dunk_floor)
-	local on_echo_lock = (clk_now - (state.toggle_on_clk or 0)) < math.max(0.28, rtt + 0.18)
+	local on_echo_lock = ((clk_now - (state.toggle_on_clk or 0)) < math.max(0.36, rtt + 0.22))
+		or (clk_now < (state.recover_until_clk or 0))
 	local auto_off_lock = (clk_now - (state.auto_off_clk or 0)) < 0.45
 	if not is_on then
 		if (not on_echo_lock) and ui.proj_sync:Get() and any_proj and total_soon_dmg > 0 then
@@ -3514,7 +3536,7 @@ function H.run_armlet_logic(me, armlet, now)
 	end
 
 	-- 5. Smart Combat Auto-ON (attack orders, attack animations & live swinging at Heroes / Roshan / Towers)
-	if (not is_on) and (not on_echo_lock) and state.toggle_fsm == nil and (ui.auto_on_atk:Get() or ui.auto_on_obj:Get()) and (clk_now - state.last_order_clk) >= (ping + 0.12) then
+	if (ui.auto_on_atk:Get() or ui.auto_on_obj:Get()) and H.can_auto_on_now(me, armlet, clk_now) then
 		local want_on = false
 		local atk_r = (NPC.GetAttackRange(me) or 150) + (NPC.GetAttackRangeBonus(me) or 0) + 170
 		local mp = Entity.GetAbsOrigin(me)
@@ -3551,7 +3573,7 @@ function H.run_armlet_logic(me, armlet, now)
 				end
 			end
 		end
-		if want_on and H.can_toggle_now(me, armlet) then
+		if want_on and H.can_auto_on_now(me, armlet, clk_now) then
 			if H.send_armlet_toggle(me, armlet) then
 				state.toggle_fsm = "auto_on_wait"
 				state.toggle_on_at = now
@@ -5409,7 +5431,7 @@ function script.OnPrepareUnitOrders(data)
 			state.want_atk_until = now + 1.4
 			state.last_combat_at = now
 			local clk = os.clock()
-			if (not H.is_armlet_on(me, armlet)) and state.toggle_fsm == nil and H.can_toggle_now(me, armlet) and (clk - state.last_order_clk) >= (H.ping() + 0.12) then
+			if H.can_auto_on_now(me, armlet, clk) then
 				local mp = Entity.GetAbsOrigin(me)
 				local tp = Entity.GetAbsOrigin(data.target)
 				local atk_r = (NPC.GetAttackRange(me) or 150) + (NPC.GetAttackRangeBonus(me) or 0) + 220
@@ -5454,7 +5476,7 @@ function script.OnPrepareUnitOrders(data)
 					if spec.is_bottle and not H.is_bottle_illusion(data.ability) then
 						valid_cast = false
 					end
-					if valid_cast and state.toggle_fsm == nil and Ability.IsReady(data.ability) and H.can_toggle_now(me, armlet) and (os.clock() - state.last_order_clk) >= (H.ping() + 0.12) then
+					if valid_cast and Ability.IsReady(data.ability) and H.can_auto_on_now(me, armlet, os.clock()) then
 						if H.send_armlet_toggle(me, armlet) then
 							local clk = os.clock()
 							local p = H.ping()
@@ -5569,9 +5591,8 @@ function script.OnUnitAnimation(data)
 
 	if not (ui.auto_on_atk:Get() or ui.auto_on_obj:Get()) then return end
 	local armlet = H.get_armlet(me)
-	if not armlet or H.is_armlet_on(me, armlet) or state.toggle_fsm ~= nil then return end
 	local clk = os.clock()
-	if (clk - state.last_order_clk) < (H.ping() + 0.12) then return end
+	if not H.can_auto_on_now(me, armlet, clk) then return end
 
 	local mp = Entity.GetAbsOrigin(me)
 	if not mp then return end
@@ -5602,7 +5623,7 @@ function script.OnUnitAnimation(data)
 			end
 		end
 	end
-	if want_on and state.toggle_fsm == nil and H.can_toggle_now(me, armlet) then
+	if want_on and H.can_auto_on_now(me, armlet, clk) then
 		if H.send_armlet_toggle(me, armlet) then
 			local p = H.ping()
 			state.toggle_fsm = "auto_on_wait"

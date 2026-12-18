@@ -1,3 +1,15 @@
+[v1.3.6]
+ru:
+- Критический фикс по третьему `debug.log` (`#14` `2129.800` и `#12` `2108.366`):
+  - Пойман и закрыт баг в `OnUnitAnimation` (`Auto-ON: Attack animation` на строке `8285`): коллбэки `OnUnitAnimation` и `OnPrepareUnitOrders` НЕ проверяли `on_echo_lock` / `recover_until_clk` / `cd <= 0.005`, из-за чего через `241 мс` после `RE-ON #14` `Auto-ON: Attack animation` выключил Армлет обратно! Все 4 точки `Auto-ON` и `Pre-Enable` сведены на строгий единый гейт `H.can_auto_on_now`
+  - Задержка `Watchdog` увеличена до `max(0.36s, rtt + fdt * 3 + 0.22s)` (защита от слепого перещёлка при задержке подтверждения, как в `#12`)
+  - Расширен `on_echo_lock` (`max(0.36s, rtt + 0.22s)`) + `recover_until_clk` для `LOW_HP_ON` / `PROJ_ON`
+en:
+- Critical fix from third live `debug.log` (`#14` `2129.800` & `#12` `2108.366`):
+  - Fixed `Auto-ON: Attack animation` & `OnPrepareUnitOrders` bypassing `on_echo_lock` / `recover_until_clk` / `cd <= 0.005`, which flipped Armlet OFF `241ms` after `RE-ON #14`: unified all 4 `Auto-ON` & `Pre-Enable` paths under `H.can_auto_on_now`
+  - Raised `Watchdog` timeout to `max(0.36s, rtt + fdt * 3 + 0.22s)` to avoid blind ack-jitter flips (case `#12`)
+  - Widened `on_echo_lock` to `max(0.36s, rtt + 0.22s)` + `recover_until_clk` guard on `LOW_HP_ON` / `PROJ_ON`
+
 [v1.3.5]
 ru:
 - Критический фикс по трассе `#4` (`1575.166 -> 1575.473 -> 1575.794`) из `debug.log`:
