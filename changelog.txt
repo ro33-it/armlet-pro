@@ -1,3 +1,17 @@
+[v1.3.0]
+ru:
+- Полный аудит и исправление ядра + UI:
+  - «Порог здоровья» (100–500 HP) теперь ВСЕГДА можно редактировать (добавлен `, true` на коллбэки, убрана блокировка ползунка), а в ручном режиме (`Автоматический расчёт` ВЫКЛ) порог строго равен выбранному значению без навязывания Axe/героев
+  - Починен HUD: убрано непонятное второе число (`430 / 691`) — теперь чётко показывает `ПОРОГ: XXX HP` (до 500 HP)
+  - Устранена 1-тик коллизия в `tick_toggle_fsm`: даже в Demo (0мс пинг) `RE-ON` никогда не уходит раньше `0.038s` после `OFF` и не оставляет на 1 HP
+  - Подключён симулятор входящих ударов (`hold_for_hit` / `stay_kills_soon`): не сбрасывает на 1 HP прямо перед переживаемой тычкой и сбрасывает мгновенно после удара (`POST_HIT`); плюс учёт Axe Counter Helix и защита `update_dots_and_hp` от собственного выключения Армлета
+en:
+- Complete engine & UI audit fix:
+  - `HP Threshold` (100–500 HP) is now ALWAYS editable (added `, true` callback init, removed slider lock), and manual mode (`Automatic Calculation` OFF) strictly follows the slider value with zero overrides
+  - Fixed HUD display: removed confusing secondary `430 / 691` number — now shows clean `THR: XXX HP` (`<= 500 HP`)
+  - Fixed same-tick collision inside `tick_toggle_fsm`: enforces `>= 0.038s` gap before `RE-ON` even in Demo (0ms ping) so Armlet never locks OFF at 1 HP
+  - Wired `eval_toggle_safety` (`hold_for_hit` / `stay_kills_soon` / `can_pre_stun`), added Axe Counter Helix burst to threat calculation, raised auto cap up to 500 HP under heavy burst, and ignored Armlet self-OFF drops in `update_dots_and_hp`
+
 [v1.2.7]
 ru:
 - Максимально надёжный стандартный цикл абуза:

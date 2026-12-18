@@ -297,9 +297,9 @@ local loc = qLocalization.new({
 		arp_cancel_attack_bm_tip = "Cancels your attack immediately when hitting active Blade Mail / Spiked Carapace or when your own reflected hit would kill you during Armlet toggle.",
 
 		arp_hp_thr = "HP Threshold",
-		arp_hp_thr_tip = "Manual HP threshold used when Automatic Calculation is OFF (disabled when Automatic Calculation is ON).",
+		arp_hp_thr_tip = "Manual HP threshold (100–500 HP) strictly used whenever Automatic Calculation is OFF.",
 		arp_auto_thr = "Automatic Calculation",
-		arp_auto_thr_tip = "Fully automatic threshold & scan calculation (disables manual HP Threshold): adapts from 1v1 to 5v1 using enemy count, active attacks, ready spells, Dagon, crits, APS, DoTs, ping, Axe & Huskar.",
+		arp_auto_thr_tip = "Automatically computes optimal threshold (up to 500 HP) from enemy count 1v1–5v1, active attacks, spells, items, DoTs, ping, Axe & Huskar.",
 
 		arp_auto_on_atk = "Auto-ON When Attacking Heroes",
 		arp_auto_on_atk_tip = "Automatically turns Armlet ON when you start attacking an enemy hero (free +75 DMG / +25 AS / +25 STR).",
@@ -417,9 +417,9 @@ local loc = qLocalization.new({
 		arp_cancel_attack_bm_tip = "Отменяет атаку при необходимости (активный Blade Mail / Spiked Carapace у врага или опасность убить себя ответным уроном при абузе на 1 HP).",
 
 		arp_hp_thr = "Порог здоровья",
-		arp_hp_thr_tip = "Ручной порог HP, который используется при выключенном автоматическом расчёте (блокируется, когда Автоматический расчёт включён).",
+		arp_hp_thr_tip = "Ручной порог HP (100–500 HP), который строго используется при выключенном «Автоматическом расчёте».",
 		arp_auto_thr = "Автоматический расчёт",
-		arp_auto_thr_tip = "Сам полностью рассчитывает порог и параметры абуза (отключает ручной «Порог здоровья»): учитывает число врагов 1v1–1v5, активные атаки, готовые спеллы, Dagon, криты, скорость атаки, DoT, пинг, Axe и Huskar.",
+		arp_auto_thr_tip = "Сам рассчитывает порог и параметры абуза (до 500 HP): учитывает число врагов 1v1–1v5, активные атаки, готовые спеллы, предметы врага, DoT, пинг, Axe и Huskar.",
 
 		arp_auto_on_atk = "Авто-ВКЛ при атаке героев",
 		arp_auto_on_atk_tip = "Автоматически включает Армлет при атаке вражеского героя (бесплатные +75 урона / +25 AS / +25 силы).",
@@ -518,7 +518,7 @@ local L = loc.Get
 local K = {
 	ORDER_ID = "armlet_pro_toggle",
 	DB_KEY = "armlet_pro",
-	VERSION = "v1.2.7",
+	VERSION = "v1.3.0",
 	UPD_HEAD_API = "https://api.github.com/repos/ro33-it/armlet-pro/git/ref/heads/main",
 	UPD_MIRRORS = {
 		{ name = "GitHub Raw", base = "https://raw.githubusercontent.com/ro33-it/armlet-pro/", bust = true },
@@ -532,19 +532,30 @@ local K = {
 	UPD_CHECK_SEC = 300,
 	CHANGELOG = {
 		ru = {
-			"Максимально надёжный стандартный цикл абуза (`v1.2.7`):",
-			"1) Устранена коллизия `0.026s` в одном серверном тике `33.3мс`: выставлен оптимальный зазор `K.TICK_SEC = 0.042s` (строго > 1 тика сервера, чтобы `RE-ON` никогда не терялся и не оставлял на `1 HP`), а `OnModifierDestroy` разрешён с `0.036s`",
-			"2) Быстрый watchdog-возврат: если после `RE-ON` сервер не включил Армлет, восстановление срабатывает уже через `rtt + 0.04s`, не задерживая героя на `1 HP`",
-			"3) Идеальный баланс `THR` и `POST_HIT`: обычный сброс (`THR`) не опускает тебя на `1 HP` при `430–490 HP` перед 2-м ударом, а сброс сразу после получения урона (`POST_HIT`) поднимает HP выше порога казни Axe пока враг на КД атаки",
+			"Полный аудит и исправление ядра + UI (`v1.3.0`):",
+			"1) Порог здоровья (100–500 HP) теперь ВСЕГДА можно менять в меню: добавлен авто-синк коллбэков `, true`, убрана блокировка ползунка при авто-расчёте, а в ручном режиме (`Автоматический расчёт` ВЫКЛ) порог строго равен выбранному значению без навязывания Axe/героев",
+			"2) Починен HUD: убрано непонятное второе число (`430 / 691`) — теперь чётко показывает реальный порог `ПОРОГ: XXX HP` (строго до 500 HP)",
+			"3) Устранена критическая 1-тик коллизия в `tick_toggle_fsm`: даже в Demo (0мс пинг) `RE-ON` больше не отправляется раньше `0.038s` после `OFF`, поэтому Армлет не застревает выключенным на 1 HP",
+			"4) Подключён симулятор входящих атак (`hold_for_hit` / `stay_kills_soon`): скрипт не сбрасывает на 1 HP за мгновение до удара, если текущее HP его переживает, и моментально абузит сразу после удара (`POST_HIT`); плюс учёт Counter Helix и защита `update_dots_and_hp` от ложных хитов при собственном выключении Армлета",
 		},
 		en = {
-			"Rock-solid standard-grade toggle core (`v1.2.7`):",
-			"1) Fixed `0.026s` same-tick server collision: set optimal `K.TICK_SEC = 0.042s` (strictly > 33.3ms tick so `RE-ON` never drops at `1 HP`), and `0.036s` guard on `OnModifierDestroy`",
-			"2) Faster watchdog recovery: if `RE-ON` ever fails to stick, recovers after `rtt + 0.04s` instead of stalling at `1 HP`",
-			"3) Clean `THR` vs `POST_HIT` balance: continuous `THR` holds safely at `430–490 HP` before Hit #2, while `POST_HIT` resets immediately after taking damage while attacker is on backswing",
+			"Complete engine & UI audit fix (`v1.3.0`):",
+			"1) HP Threshold (100–500 HP) is now ALWAYS editable: added `, true` callback init, removed auto-calc slider lock, and manual mode strictly uses your slider value with zero overrides",
+			"2) Fixed HUD threshold display: removed confusing secondary `430 / 691` value — always shows clean `THR: XXX HP` (strictly <= 500 HP)",
+			"3) Fixed critical same-tick collision in `tick_toggle_fsm`: enforces `>= 0.038s` server-tick gap before `RE-ON` even in Demo (0ms ping) so Armlet never sticks OFF at 1 HP",
+			"4) Wired `eval_toggle_safety` (`hold_for_hit` / `stay_kills_soon` / `can_pre_stun`) into melee/projectile timing, added Axe Counter Helix burst to threat calc, raised auto cap to 500 HP under heavy burst, and filtered Armlet self-OFF drops out of `update_dots_and_hp`",
 		},
 	},
 	CHANGELOG_HISTORY = {
+		{
+			ver = "v1.2.7",
+			ru = {
+				"Оптимальный зазор `K.TICK_SEC = 0.042s`, быстрый watchdog и баланс `THR` / `POST_HIT`",
+			},
+			en = {
+				"Optimal `K.TICK_SEC = 0.042s` gap, faster watchdog & `THR` / `POST_HIT` tuning",
+			},
+		},
 		{
 			ver = "v1.2.6",
 			ru = {
@@ -1195,7 +1206,6 @@ do
 
 	local function refresh_disabled()
 		local on = ui.enable:Get()
-		local auto_t = on and ui.auto_thr:Get()
 		local auto_off = on and ui.auto_off_safe:Get()
 		local hud_on = on and ui.hud_enable:Get()
 		ui.pipeline:Disabled(not on)
@@ -1206,7 +1216,7 @@ do
 		ui.abuse_shields:Disabled(not on)
 		ui.enable_before_use:Disabled(not on)
 		ui.cancel_attack_bm:Disabled(not on)
-		ui.hp_thr:Disabled((not on) or auto_t)
+		ui.hp_thr:Disabled(not on)
 		ui.auto_thr:Disabled(not on)
 		ui.auto_on_atk:Disabled(not on)
 		ui.auto_on_obj:Disabled(not on)
@@ -1224,23 +1234,32 @@ do
 		ui.hud_threats:Disabled(not hud_on or ui.hud_compact:Get())
 		ui.hud_world:Disabled(not on)
 	end
-	ui.enable:SetCallback(refresh_disabled)
+	ui.enable:SetCallback(refresh_disabled, true)
 	ui.auto_thr:SetCallback(function()
 		state.peak_thr_at = 0
 		state.last_scan_at = 0
+		if not ui.auto_thr:Get() then
+			local m = H.clamp(ui.hp_thr:Get() or 280, 100, 500)
+			state.dyn_thr = m
+			state.peak_thr = m
+			state.protect_thr = m
+			state.peak_protect = m
+		end
 		refresh_disabled()
-	end)
+	end, true)
 	ui.hp_thr:SetCallback(function()
 		if not ui.auto_thr:Get() then
 			local m = H.clamp(ui.hp_thr:Get() or 280, 100, 500)
 			state.dyn_thr = m
 			state.peak_thr = m
+			state.protect_thr = m
+			state.peak_protect = m
 			state.peak_thr_at = 0
 		end
-	end)
-	ui.auto_off_safe:SetCallback(refresh_disabled)
-	ui.hud_enable:SetCallback(refresh_disabled)
-	ui.hud_compact:SetCallback(refresh_disabled)
+	end, true)
+	ui.auto_off_safe:SetCallback(refresh_disabled, true)
+	ui.hud_enable:SetCallback(refresh_disabled, true)
+	ui.hud_compact:SetCallback(refresh_disabled, true)
 	refresh_disabled()
 end
 
@@ -1270,6 +1289,7 @@ local state = {
 
 	-- Toggle FSM: nil | "need_re_on" | "watchdog_on"
 	is_sabatons = false,
+	was_armlet_on = false,
 	armlet_bonus_hp = 550,
 	toggle_fsm = nil,
 	toggle_off_at = 0,
@@ -2132,12 +2152,14 @@ end
 -- ============================================================================
 -- Threat, DoT, Projectile & Dynamic Threshold Engine
 -- ============================================================================
-function H.update_dots_and_hp(me, now)
+function H.update_dots_and_hp(me, now, is_on)
 	local hp = Entity.GetHealth(me) or 0
+	local armlet_just_off = (state.was_armlet_on and not is_on) or ((now - (state.toggle_off_at or -99)) <= 0.14)
+	state.was_armlet_on = is_on == true
 	if state.last_hp ~= nil then
 		local delta = state.last_hp - hp
-		-- Detect real non-drain damage ticks vs burst hits!
-		if delta >= 4 then
+		-- Ignore our own Armlet/Sabatons OFF (-550 / -660 HP) loss so it never fakes an enemy hit!
+		if delta >= 4 and not (armlet_just_off and delta >= 300) then
 			if state.dot_active and delta <= 125 then
 				local gap = now - state.last_dot_tick_at
 				state.last_dot_tick_dmg = delta
@@ -2549,10 +2571,17 @@ function H.scan_threats(me, now, force_scan)
 								end
 							end
 
-							if is_hero and not is_illu and d <= 325 then
+							if is_hero and not is_illu and d <= 335 then
 								local helix = NPC.GetAbility and NPC.GetAbility(u, "axe_counter_helix")
 								if helix and Ability.GetLevel(helix) > 0 and not NPC.HasState(u, Enum.ModifierState.MODIFIER_STATE_PASSIVES_DISABLED) then
 									has_axe_helix = true
+									if Ability.GetCooldown(helix) <= 0.45 then
+										local hd = Ability.GetLevelSpecialValueFor(helix, "damage") or 165
+										immediate_burst = immediate_burst + hd * 0.85
+										if (phys_hit + hd) > max_close_hit then
+											max_close_hit = phys_hit + hd
+										end
+									end
 								end
 							end
 							if unit_threat >= 18 then
@@ -2644,7 +2673,7 @@ function H.scan_threats(me, now, force_scan)
 
 	if is_auto then
 		local auto_floor = is_huskar and 140 or 200
-		local auto_cap = is_huskar and 360 or 410
+		local auto_cap = is_huskar and 400 or 500
 		local dot_win_dmg = state.dot_active and math.max(25 * state.dot_count, state.dot_dps * 0.55) or 0
 		local aura_pad = enemy_aura_dps * 0.55
 		local m_pad = math.floor(38 + 160 * rtt + 220 * frame_dt + dot_win_dmg + aura_pad + 0.5)
@@ -2652,14 +2681,13 @@ function H.scan_threats(me, now, force_scan)
 		local raw_calc = math.max(
 			auto_floor,
 			single_max * 0.95 + m_pad,
-			130 + 0.42 * immediate_burst
+			130 + 0.45 * immediate_burst
 		)
 		local toggle_calc = math.ceil(raw_calc / 10) * 10
 		if axe_floor > 0 then
-			toggle_calc = math.max(toggle_calc, math.ceil(math.min(430, axe_floor * 0.85) / 10) * 10)
-			auto_cap = math.max(auto_cap, 430)
+			toggle_calc = math.max(toggle_calc, math.ceil(math.min(500, axe_floor * 0.90) / 10) * 10)
 		end
-		raw_thr = H.clamp(toggle_calc, auto_floor, math.min(500, auto_cap))
+		raw_thr = H.clamp(toggle_calc, auto_floor, auto_cap)
 
 		local focus_extra = 55 * math.max(0, focus_cnt - 1) + (has_bash_threat and 75 or 0) + (has_disable_threat and 110 or 0)
 		local surv_calc = math.floor(math.max(total_burst, cycle_pressure * 1.15) + m_pad + focus_extra - shield_absorb + 0.5)
@@ -2667,11 +2695,7 @@ function H.scan_threats(me, now, force_scan)
 	else
 		local manual_t = H.clamp(ui.hp_thr:Get() or 280, 100, 500)
 		raw_thr = manual_t
-		raw_protect = math.max(manual_t, 280 + hero_cnt * 130)
-		if axe_floor > 0 then
-			raw_thr = H.clamp(math.max(raw_thr, math.floor(axe_floor)), 100, 500)
-			raw_protect = math.max(raw_protect, math.floor(axe_floor))
-		end
+		raw_protect = manual_t
 	end
 
 	local hold_sec = is_auto and 1.25 or 0
@@ -2909,8 +2933,11 @@ function H.tick_toggle_fsm(me, armlet, is_on, now)
 	local fdt = H.frame_dt()
 	local rtt = H.rtt()
 	if state.toggle_fsm == "need_re_on" then
+		local tick_dt = (GlobalVars and GlobalVars.GetIntervalPerTick and GlobalVars.GetIntervalPerTick()) or 0.0333
+		local min_pipe_gap = math.max(0.038, tick_dt + 0.005)
+		local elapsed_off = clk - (state.toggle_off_clk or 0)
 		local ready_pipe = ui.pipeline:Get() and clk >= state.re_on_due_clk
-		if (not is_on) or ready_pipe then
+		if elapsed_off >= min_pipe_gap and ((not is_on) or ready_pipe) then
 			if H.can_toggle_now(me, armlet) then
 				if H.send_armlet_toggle(me, armlet) then
 					state.toggle_fsm = "watchdog_on"
@@ -2922,15 +2949,19 @@ function H.tick_toggle_fsm(me, armlet, is_on, now)
 					state.last_order_at = now
 					state.last_order_clk = clk
 					H.dbg("Armlet RE-ON sent")
+					return true
 				end
 			end
-			return true
 		end
-		if (clk - state.toggle_off_clk) > (rtt + 0.14) then
+		if is_on and elapsed_off > (rtt + 0.14) then
 			state.toggle_fsm = "watchdog_on"
 			state.toggle_on_clk = clk
 			state.watchdog_until = now + rtt + fdt * 2 + 0.045
 			state.watchdog_until_clk = clk + rtt + fdt * 2 + 0.045
+		elseif (not is_on) and elapsed_off > 0.75 then
+			state.toggle_fsm = "watchdog_on"
+			state.toggle_on_clk = clk
+			state.watchdog_until_clk = clk
 		end
 		return true
 	elseif state.toggle_fsm == "watchdog_on" then
@@ -3064,8 +3095,8 @@ function H.eval_toggle_safety(hp, hits)
 	local t_on_srv = ping_out + pipe_gap
 	local bonus_hp = state.armlet_bonus_hp or 550
 	local hp_off = math.max(1, hp - bonus_hp)
-	local true_lethal_floor = 12
-	local safe_tank_floor = state.has_axe_helix and 190 or 75
+	local true_lethal_floor = 25
+	local safe_tank_floor = 35
 
 	local die_in_1hp_gap = false
 	local die_during_ramp = false
@@ -3170,11 +3201,16 @@ function H.run_armlet_logic(me, armlet, now)
 	end
 
 	-- 1. Track live DoTs, HP drops, projectiles, casts & 1v1-5v1 threats
-	H.update_dots_and_hp(me, now)
+	H.update_dots_and_hp(me, now, is_on)
 	local any_proj, proj_eta, proj_dmg, total_soon_dmg = H.update_projectiles_and_casts(me, now)
 	local enemy_near, melee_dmg, melee_eta, safe_for_off = H.scan_threats(me, now, any_proj or hp <= (state.dyn_thr + 300))
-	local thr = math.min(state.dyn_thr, 500)
-	local p_thr = state.protect_thr
+	local is_auto = ui.auto_thr:Get()
+	local thr = is_auto and math.min(state.dyn_thr, 500) or H.clamp(ui.hp_thr:Get() or 280, 100, 500)
+	local p_thr = is_auto and state.protect_thr or thr
+	if not is_auto then
+		state.dyn_thr = thr
+		state.protect_thr = thr
+	end
 	local in_danger = enemy_near or any_proj or state.dot_active or ((now - state.last_damage_at) <= 2.6)
 	state.last_in_danger = in_danger
 	state.last_any_proj = any_proj
@@ -3227,21 +3263,31 @@ function H.run_armlet_logic(me, armlet, now)
 		end
 	elseif in_danger and cd <= 0.005 and now >= state.ramp_until then
 		local bonus_hp = state.armlet_bonus_hp or 550
+		-- Emergency toggle if confirmed incoming swing/spell/projectile would kill if we stay!
+		if sim.stay_kills_soon and hp < (bonus_hp - 10) then
+			if H.start_abuse_toggle(me, armlet, true, now, "EMERG_SYNC") then return end
+		end
 		-- Lethal projectile / cast incoming
 		if ui.proj_sync:Get() and any_proj and total_soon_dmg > 0 and hp < (bonus_hp - 10) then
 			if (hp - total_soon_dmg) <= fatal_floor and proj_eta >= 0.045 and proj_eta <= (lead + 0.35) then
 				if H.start_abuse_toggle(me, armlet, true, now, "LETHAL_PROJ") then return end
 			end
 		end
-		-- Instant Post-Hit Reset (allows higher reset ONLY right after taking a hit when attacker is on backswing) & clean Threshold Reset
-		local just_hit = (now - state.last_hit_at) <= 0.16
-		local toggle_thr = math.min(thr, 500)
-		local post_cap = ui.auto_thr:Get() and 465 or toggle_thr
-		local post_hit_thr = math.min(math.max(toggle_thr, state.max_close_hit + 55), post_cap, 500)
-		if just_hit and hp <= post_hit_thr then
-			if H.start_abuse_toggle(me, armlet, true, now, "POST_HIT") then return end
-		elseif hp <= toggle_thr and H.is_safe_toggle_window(hp, now, any_proj, proj_eta, proj_dmg, melee_dmg) then
-			if H.start_abuse_toggle(me, armlet, true, now, "THR_" .. tostring(toggle_thr)) then return end
+		-- Pre-toggle right before incoming stun lands
+		if sim.can_pre_stun then
+			if H.start_abuse_toggle(me, armlet, true, now, "PRE_STUN") then return end
+		end
+		-- Hold ONLY when an imminent confirmed hit lands in <=0.14s, staying survives it, and toggling now would die on 1 HP
+		if not sim.hold_for_hit then
+			local just_hit = (now - state.last_hit_at) <= 0.16
+			local toggle_thr = math.min(thr, 500)
+			local post_cap = is_auto and 500 or toggle_thr
+			local post_hit_thr = is_auto and math.min(math.max(toggle_thr, state.max_close_hit + 55), post_cap, 500) or toggle_thr
+			if just_hit and hp <= post_hit_thr then
+				if H.start_abuse_toggle(me, armlet, true, now, "POST_HIT") then return end
+			elseif hp <= toggle_thr and H.is_safe_toggle_window(hp, now, any_proj, proj_eta, proj_dmg, melee_dmg) then
+				if H.start_abuse_toggle(me, armlet, true, now, "THR_" .. tostring(toggle_thr)) then return end
+			end
 		end
 	end
 
@@ -4865,8 +4911,6 @@ function R.draw_hud_pill(me, armlet, scr, now)
 	local thr_txt
 	if compact then
 		thr_txt = string.format("%d HP", state.dyn_thr)
-	elseif state.protect_thr and state.protect_thr > (state.dyn_thr + 70) then
-		thr_txt = string.format("%s: %d / %d", L("arp_ui_thr"), state.dyn_thr, state.protect_thr)
 	else
 		thr_txt = string.format("%s: %d HP", L("arp_ui_thr"), state.dyn_thr)
 	end
@@ -5496,8 +5540,10 @@ function script.OnModifierDestroy(npc, mod)
 	local mn = Modifier.GetName and Modifier.GetName(mod)
 	if mn and K.MOD_ARMLET_SET[mn] then
 		local clk = os.clock()
+		local tick_dt = (GlobalVars and GlobalVars.GetIntervalPerTick and GlobalVars.GetIntervalPerTick()) or 0.0333
+		local min_pipe_gap = math.max(0.038, tick_dt + 0.005)
 		-- Never collide into the same 33ms server tick as OFF when in Demo / ultra-low ping!
-		if (clk - (state.toggle_off_clk or 0)) < 0.036 then return end
+		if (clk - (state.toggle_off_clk or 0)) < min_pipe_gap then return end
 		local armlet = H.get_armlet(me)
 		if armlet and H.can_toggle_now(me, armlet) then
 			local now = H.now()
