@@ -518,7 +518,7 @@ local L = loc.Get
 local K = {
 	ORDER_ID = "armlet_pro_toggle",
 	DB_KEY = "armlet_pro",
-	VERSION = "v1.3.2",
+	VERSION = "v1.3.3",
 	UPD_HEAD_API = "https://api.github.com/repos/ro33-it/armlet-pro/git/ref/heads/main",
 	UPD_MIRRORS = {
 		{ name = "GitHub Raw", base = "https://raw.githubusercontent.com/ro33-it/armlet-pro/", bust = true },
@@ -532,21 +532,28 @@ local K = {
 	UPD_CHECK_SEC = 300,
 	CHANGELOG = {
 		ru = {
-			"Максимальная компенсация сетевых и игровых ограничений (`v1.3.2`):",
-			"1) Компенсация тикрейта и джиттера (`ping_out` + `tick_dt` + `frame_dt`): расширен учёт границы окна `OFF -> RE-ON` в `eval_toggle_safety` и защищён `Watchdog` от слепого двойного `TOGGLE` при высоком пинге",
-			"2) По-модификаторный трекер всех DoT (`state.dot_timers` с фазой каждого дебаффа через `CreationTime`) и снято ограничение `dot_count == 1 / melee == 0` в `is_safe_toggle_window`: работает против любого числа DoT (яд, урна, радианс, горение) и быстрых DoT, учитывая реальный `magic_mult`",
-			"3) Точный учёт снижения хила (`H.get_heal_mult`: `Spirit Vessel`, `Skadi`, `Shiva's Guard`, `Ice Blast` и свойство регена/хила) при расчёте `ready_sustain` и прожиме хил-предметов",
-			"4) Разделены `in_danger` (Auto-ON / защита от Auto-OFF) и `in_abuse_threat` — скрипт больше не дёргает Армлет вхолостую после выхода из боя без врагов, снарядов и DoT",
+			"Критический фикс по разбору реального `debug.log` (`v1.3.3`):",
+			"1) Устранено 7-кратное зацикливание сброса за 0.69с (`HP=29..62`): после `RE-ON` добавлен строгий `recover_until_clk = clk + 0.59s` (время полного набора `+550/+660 HP` в Dota 2), потому что в логе `Ability.GetCooldown` разрешал повторный `OFF` уже через `42 мс` и прерывал набор HP в зародыше",
+			"2) При этом `Auto-ON`, `LOW_HP_ON` и ручное включение НЕ ставят `recover_until_clk` — первый абуз после входа в бой срабатывает мгновенно",
+			"3) Устранены ложные срабатывания `Watchdog #0 / #1 / #4` (`recovered stuck-OFF -> ON!` через `85–220 мс`), которые отправляли слепой `CAST_TOGGLE` и сами выключали только что включённый Армлет: добавлен режим `auto_on_wait` без повторного `TOGGLE` для Auto-ON/Pre-Enable, а `watchdog_on` ждёт `>= 0.28s` и бьёт максимум 1 раз на попытку с проверкой `GetToggleState`",
 		},
 		en = {
-			"Maximum compensation for network, tick & DoT limits (`v1.3.2`):",
-			"1) Tickrate & jitter compensation (`ping_out` + `tick_dt` + `frame_dt`): tight server-quantized `OFF -> RE-ON` window checks in `eval_toggle_safety` + safer high-ping `Watchdog` anti-double-toggle guard",
-			"2) Per-modifier DoT phase tracking (`state.dot_timers` via `CreationTime`) & removed `dot_count == 1 / melee == 0` restriction in `is_safe_toggle_window`: protects against multi/fast DoTs with live magic resistance",
-			"3) Live heal-reduction calculation (`H.get_heal_mult`: Spirit Vessel, Skadi, Shiva, Ice Blast & modifier properties) in sustain pool & `try_abuse_heal`",
-			"4) Split `in_danger` vs `in_abuse_threat` so Armlet never cycles needlessly out of combat without enemies, projectiles, or DoTs",
+			"Critical fix from live `debug.log` analysis (`v1.3.3`):",
+			"1) Eliminated 7x/0.69s toggle-reset loop (`HP=29..62`): enforces `recover_until_clk = clk + 0.59s` strictly after `RE-ON` (full `+550/+660 HP` ramp time in Dota 2) after `debug.log` showed `Ability.GetCooldown` allowing a new `OFF` just `42ms` after `RE-ON`",
+			"2) `Auto-ON`, `LOW_HP_ON` & manual enable do NOT set `recover_until_clk`, keeping first-hit combat reaction instant",
+			"3) Eliminated blind `Watchdog` double-`TOGGLE` flips (`Auto-ON #0`, `#1`, `#4` firing after `85ms`): split `auto_on_wait` (never blind-toggles) from `watchdog_on` (`>= 0.28s` wait, max 1 retry per `attempt`, `GetToggleState ~= true` guard)",
 		},
 	},
 	CHANGELOG_HISTORY = {
+		{
+			ver = "v1.3.2",
+			ru = {
+				"Учёт тикрейта/джиттера, по-модификаторный трекер всех DoT, учёт снижения хила (`Spirit Vessel`/`Skadi`/`Shiva`) и `in_abuse_threat`",
+			},
+			en = {
+				"Tickrate/jitter eval, per-modifier DoT phase tracker, heal-reduction calc (`Spirit Vessel`/`Skadi`/`Shiva`) & `in_abuse_threat`",
+			},
+		},
 		{
 			ver = "v1.3.1",
 			ru = {
@@ -1247,13 +1254,15 @@ local state = {
 	want_atk_until = 0,
 	pending_recast = nil,
 
-	-- Toggle FSM: nil | "need_re_on" | "watchdog_on"
+	-- Toggle FSM: nil | "need_re_on" | "watchdog_on" | "auto_on_wait"
 	is_sabatons = false,
 	was_armlet_on = false,
 	armlet_bonus_hp = 550,
 	toggle_fsm = nil,
 	toggle_attempt = 0,
 	re_on_sent_attempt = 0,
+	watchdog_retried_attempt = 0,
+	recover_until_clk = 0,
 	last_fast_clk = 0,
 	dbg_gate_at = {},
 	toggle_off_at = 0,
@@ -2959,16 +2968,16 @@ function H.start_abuse_toggle(me, armlet, is_on, now, reason)
 	end
 
 	if not is_on then
-		-- Armlet is OFF -> single instant toggle ON (+550/+660 HP over 0.60s!) and LOCK until modifier lands
+		-- Armlet is OFF -> single instant toggle ON (+550/+660 HP over 0.60s!), wait ack WITHOUT blind Watchdog re-toggle!
 		if H.send_armlet_toggle(me, armlet) then
 			state.toggle_attempt = state.toggle_attempt + 1
 			state.re_on_sent_attempt = state.toggle_attempt
-			state.toggle_fsm = "watchdog_on"
+			state.toggle_fsm = "auto_on_wait"
 			state.toggle_on_at = now
 			state.toggle_on_clk = clk
 			state.ramp_until = now + K.RAMP_TIME
-			state.watchdog_until = now + rtt + fdt * 2 + 0.075
-			state.watchdog_until_clk = clk + rtt + fdt * 2 + 0.075
+			state.watchdog_until = now + math.max(0.24, rtt + fdt * 2 + 0.14)
+			state.watchdog_until_clk = clk + math.max(0.24, rtt + fdt * 2 + 0.14)
 			state.last_order_at = now
 			state.last_order_clk = clk
 			state.last_toggle_flash_at = now
@@ -2985,7 +2994,14 @@ function H.start_abuse_toggle(me, armlet, is_on, now, reason)
 		return false
 	end
 
-	-- Real Dota 2 cooldown gate ONLY (no artificial ramp_until lock after Auto-ON/manual ON!)
+	-- Protect active 0.60s HP ramp ONLY after our own OFF->RE-ON cycle (so we NEVER re-drop at 29..62 HP!)
+	local rec_rem = (state.recover_until_clk or 0) - clk
+	if rec_rem > 0 then
+		H.dbg_gate("ramp_rec", string.format("skip OFF [%s] ramp=%.3fs HP=%d", tostring(reason), rec_rem, Entity.GetHealth(me) or 0))
+		return false
+	end
+
+	-- Real Dota 2 cooldown gate (never turn OFF while item cooldown > 0)
 	local cd = Ability.GetCooldown(armlet) or 0
 	if cd > 0.005 then
 		H.dbg_gate("cd", string.format("skip OFF [%s] cd=%.3f HP=%d", tostring(reason), cd, Entity.GetHealth(me) or 0))
@@ -3035,8 +3051,11 @@ function H.complete_re_on(me, armlet, is_on, now, src_tag)
 				state.toggle_on_at = now
 				state.toggle_on_clk = clk
 				state.ramp_until = now + K.RAMP_TIME
-				state.watchdog_until = now + rtt + fdt * 2 + 0.055
-				state.watchdog_until_clk = clk + rtt + fdt * 2 + 0.055
+				-- Allow full +550/+660 HP Armlet strength ramp (0.60s) before starting another OFF->ON cycle!
+				state.recover_until_clk = clk + 0.59
+				local wd_wait = math.max(0.28, rtt + fdt * 3 + 0.18)
+				state.watchdog_until = now + wd_wait
+				state.watchdog_until_clk = clk + wd_wait
 				state.last_order_at = now
 				state.last_order_clk = clk
 				H.dbg("Armlet RE-ON #" .. tostring(state.toggle_attempt) .. " [" .. tostring(src_tag or "FRAME") .. "] dt=" .. string.format("%.3fs", elapsed_off))
@@ -3069,24 +3088,41 @@ function H.tick_toggle_fsm(me, armlet, is_on, now)
 			state.watchdog_until_clk = clk
 		end
 		return true
-	elseif state.toggle_fsm == "watchdog_on" then
+	elseif state.toggle_fsm == "auto_on_wait" then
 		local cd = Ability.GetCooldown(armlet) or 0
 		local has_mod = H.has_armlet_mod(me)
 		local since_on = clk - (state.toggle_on_clk or 0)
-		-- Unlock immediately when real modifier/state confirms ON (or cooldown started), never stall needlessly!
 		if (has_mod or is_on) and (cd > 0.04 or since_on >= math.min(0.055, fdt * 2 + 0.015)) then
 			state.toggle_fsm = nil
 			return false
 		end
 		if clk >= state.watchdog_until_clk then
-			-- Wait slightly longer than full RTT before blind re-toggle to prevent accidental OFF on high ping
-			if (not is_on) and (not has_mod) and H.can_toggle_now(me, armlet) and cd <= 0.005 and since_on >= (rtt + fdt * 2 + 0.05) then
+			state.toggle_fsm = nil
+			return false
+		end
+		return true
+	elseif state.toggle_fsm == "watchdog_on" then
+		local cd = Ability.GetCooldown(armlet) or 0
+		local has_mod = H.has_armlet_mod(me)
+		local tog_state = (Ability and type(Ability.GetToggleState) == "function") and (Ability.GetToggleState(armlet) == true) or false
+		local since_on = clk - (state.toggle_on_clk or 0)
+		-- Unlock immediately when real modifier/state confirms ON (or cooldown started), never stall needlessly!
+		if (has_mod or is_on or tog_state) and (cd > 0.04 or since_on >= math.min(0.055, fdt * 2 + 0.015)) then
+			state.toggle_fsm = nil
+			return false
+		end
+		if clk >= state.watchdog_until_clk then
+			-- Guard against blind double-toggle: retry at most ONCE per attempt, only when modifier & GetToggleState are BOTH false!
+			if (state.watchdog_retried_attempt ~= state.toggle_attempt) and (not is_on) and (not has_mod) and (not tog_state) and H.can_toggle_now(me, armlet) and cd <= 0.005 then
+				state.watchdog_retried_attempt = state.toggle_attempt
 				H.send_armlet_toggle(me, armlet)
 				state.toggle_on_at = now
 				state.toggle_on_clk = clk
 				state.ramp_until = now + K.RAMP_TIME
-				state.watchdog_until = now + rtt + fdt * 2 + 0.095
-				state.watchdog_until_clk = clk + rtt + fdt * 2 + 0.095
+				state.recover_until_clk = clk + 0.59
+				local wd_wait = math.max(0.28, rtt + fdt * 3 + 0.18)
+				state.watchdog_until = now + wd_wait
+				state.watchdog_until_clk = clk + wd_wait
 				state.last_order_at = now
 				state.last_order_clk = clk
 				H.dbg("Armlet Watchdog #" .. tostring(state.toggle_attempt) .. ": recovered stuck-OFF -> ON!")
@@ -3403,7 +3439,7 @@ function H.run_armlet_logic(me, armlet, now)
 		if in_abuse_threat and hp <= p_thr and H.start_abuse_toggle(me, armlet, false, now, "LOW_HP_ON") then
 			return
 		end
-	elseif in_abuse_threat and cd <= 0.005 then
+	elseif in_abuse_threat and cd <= 0.005 and os.clock() >= (state.recover_until_clk or 0) then
 		local bonus_hp = state.armlet_bonus_hp or 550
 		-- Emergency toggle if confirmed incoming swing/spell/projectile would kill if we stay!
 		if sim.stay_kills_soon and hp < (bonus_hp - 10) then
@@ -3482,11 +3518,11 @@ function H.run_armlet_logic(me, armlet, now)
 		end
 		if want_on and H.can_toggle_now(me, armlet) then
 			if H.send_armlet_toggle(me, armlet) then
-				state.toggle_fsm = "watchdog_on"
+				state.toggle_fsm = "auto_on_wait"
 				state.toggle_on_at = now
 				state.toggle_on_clk = clk_now
-				state.watchdog_until = now + ping + 0.22
-				state.watchdog_until_clk = clk_now + ping + 0.22
+				state.watchdog_until = now + ping + 0.28
+				state.watchdog_until_clk = clk_now + ping + 0.28
 				state.last_order_at = now
 				state.last_order_clk = clk_now
 				state.last_combat_at = now
@@ -5342,11 +5378,11 @@ function script.OnPrepareUnitOrders(data)
 				if mp and tp and H.dist2d(mp, tp) <= atk_r then
 					if H.send_armlet_toggle(me, armlet) then
 						local p = H.ping()
-						state.toggle_fsm = "watchdog_on"
+						state.toggle_fsm = "auto_on_wait"
 						state.toggle_on_at = now
 						state.toggle_on_clk = clk
-						state.watchdog_until = now + p + 0.22
-						state.watchdog_until_clk = clk + p + 0.22
+						state.watchdog_until = now + p + 0.28
+						state.watchdog_until_clk = clk + p + 0.28
 						state.last_order_at = now
 						state.last_order_clk = clk
 						state.ramp_until = now + K.RAMP_TIME + 0.04
@@ -5384,11 +5420,11 @@ function script.OnPrepareUnitOrders(data)
 						if H.send_armlet_toggle(me, armlet) then
 							local clk = os.clock()
 							local p = H.ping()
-							state.toggle_fsm = "watchdog_on"
+							state.toggle_fsm = "auto_on_wait"
 							state.toggle_on_at = now
 							state.toggle_on_clk = clk
-							state.watchdog_until = now + p + 0.22
-							state.watchdog_until_clk = clk + p + 0.22
+							state.watchdog_until = now + p + 0.28
+							state.watchdog_until_clk = clk + p + 0.28
 							state.last_order_at = now
 							state.last_order_clk = clk
 							state.last_combat_at = now
@@ -5531,11 +5567,11 @@ function script.OnUnitAnimation(data)
 	if want_on and state.toggle_fsm == nil and H.can_toggle_now(me, armlet) then
 		if H.send_armlet_toggle(me, armlet) then
 			local p = H.ping()
-			state.toggle_fsm = "watchdog_on"
+			state.toggle_fsm = "auto_on_wait"
 			state.toggle_on_at = now
 			state.toggle_on_clk = clk
-			state.watchdog_until = now + p + 0.22
-			state.watchdog_until_clk = clk + p + 0.22
+			state.watchdog_until = now + p + 0.28
+			state.watchdog_until_clk = clk + p + 0.28
 			state.last_order_at = now
 			state.last_order_clk = clk
 			state.last_combat_at = now
@@ -5701,7 +5737,7 @@ function script.OnLinearProjectileDestroy(data)
 end
 
 function script.OnModifierCreate(npc, mod)
-	if state.toggle_fsm ~= "watchdog_on" or not ui.enable:Get() then return end
+	if (state.toggle_fsm ~= "watchdog_on" and state.toggle_fsm ~= "auto_on_wait") or not ui.enable:Get() then return end
 	if not npc or not mod then return end
 	local me = Heroes.GetLocal()
 	if not me or not H.same_entity(npc, me) then return end

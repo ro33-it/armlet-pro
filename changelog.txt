@@ -1,3 +1,15 @@
+[v1.3.3]
+ru:
+- Критический фикс по разбору `debug.log` (после просмотра реальных таймингов боя):
+  - Устранено 7-кратное зацикливание сброса за 0.69с на `HP=29..62`: добавлен строгий `recover_until_clk = clk + 0.59s` после `RE-ON` (время полного набора `+550/+660 HP` в Dota 2), так как `Ability.GetCooldown` в логе разрешал повторный `OFF` уже через `42 мс` и прерывал набор HP
+  - `Auto-ON`, `LOW_HP_ON` и ручное включение НЕ ставят `recover_until_clk` — первый абуз работает мгновенно
+  - Устранены ложные `Watchdog`-переключения (`Auto-ON #0`, `#1`, `#4` через `85–220 мс`), которые слепо нажимали `TOGGLE` и сами выключали Армлет: отделён безопасный `auto_on_wait`, а `watchdog_on` ждёт `>= 0.28s` с проверкой `GetToggleState` и максимум 1 повтором
+en:
+- Critical fix from live `debug.log` analysis:
+  - Eliminated 7x/0.69s toggle-reset loop at `HP=29..62`: enforces `recover_until_clk = clk + 0.59s` strictly after `RE-ON` (full `+550/+660 HP` ramp time) after `debug.log` revealed `Ability.GetCooldown` allowing a new `OFF` just `42ms` after `RE-ON`
+  - `Auto-ON`, `LOW_HP_ON` & manual enable do NOT trigger `recover_until_clk`, keeping first-hit combat toggles instant
+  - Eliminated blind `Watchdog` double-`TOGGLE` flips (`Auto-ON #0`, `#1`, `#4`): added non-re-toggling `auto_on_wait` and tightened `watchdog_on` (`>= 0.28s`, `GetToggleState` check, max 1 retry per `attempt`)
+
 [v1.3.2]
 ru:
 - Максимальная программная компенсация сетевых, тиковых и DoT-ограничений:
