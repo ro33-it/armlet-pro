@@ -518,7 +518,7 @@ local L = loc.Get
 local K = {
 	ORDER_ID = "armlet_pro_toggle",
 	DB_KEY = "armlet_pro",
-	VERSION = "v1.3.7",
+	VERSION = "v1.3.8",
 	UPD_HEAD_API = "https://api.github.com/repos/ro33-it/armlet-pro/git/ref/heads/main",
 	UPD_MIRRORS = {
 		{ name = "GitHub Raw", base = "https://raw.githubusercontent.com/ro33-it/armlet-pro/", bust = true },
@@ -532,21 +532,30 @@ local K = {
 	UPD_CHECK_SEC = 300,
 	CHANGELOG = {
 		ru = {
-			"Фикс по четвёртому `debug.log` (случаи `#7` `HP=159` и `#8` `HP=399` на Huskar, `v1.3.7`):",
-			"1) Возвращён плотный 1-тиковый (`33.3мс`) зазор `OFF -> RE-ON` (`K.TICK_SEC = 0.042`, `pipe_gap` `0.038–0.044s`): расширение до `58–65мс` в `v1.3.6` держало героя на `1 HP` два полных тика сервера вместо одного",
-			"2) Добавлен фильтр самоурона `Burning Spears` на Huskar (`4%` HP за атаку) в `H.update_dots_and_hp`: собственная трата HP больше не триггерит ложный `POST_HIT` перед ударом врага (случай `#8` `HP=399`)",
-			"3) Учтён `recover_until_clk` в `H.try_abuse_shield`, `H.try_abuse_heal` и `force_emg`, а потолок авто-порога Huskar расширен до `450` против Axe / сильных тычек",
-			"4) Добавлена точная диагностика смерти `HERO DIED!` (HP, FSM, `cd`, `dt_off`, `dt_reon`, `reason`) и `MOD_DESTROY` в `arp_debug`",
+			"Крупный фикс выживаемости в ближнем бою (Axe / 1v5, `v1.3.8`):",
+			"1) Исправлена дыра в `hold_for_hit` vs `die_during_ramp`: раньше скрипт проверял смерть на рампе до `0.30s`, а удерживал тогл только до `0.17s` — в окне замаха Axe `0.18–0.30s` `POST_HIT` всё равно выключал Армлет и умирал в разгон HP!",
+			"2) `EMERG_SYNC` больше не прыгает в `1 HP`, если подтверждённый удар прилетает прямо внутрь окна выключенного Армлета (`die_in_1hp_gap`), а `update_dots_and_hp` больше не стирает чужой активный замах (`enemy_swings`) за `0.18s` до удара из-за тика Helix/крипа",
+			"3) Зазор `RE-ON` откалиброван строго выше серверного `toggle_cooldown = 0.036s` из `items.json` (`>= 41мс`), а `Watchdog` ускорен с `0.36s` до `0.15s` при подтверждённом `OFF` (`not is_on and not has_mod and not tog_state`)",
+			"4) Учитываются резервные мили-атаки (`src=atk`) от `die_in_1hp_gap`, а потолок Huskar при уроне `>= 300` поднят до `480` чтобы хватало HP пережить тычку до `POST_HIT`",
 		},
 		en = {
-			"Fix from fourth live `debug.log` (cases `#7` `HP=159` & `#8` `HP=399` on Huskar, `v1.3.7`):",
-			"1) Restored tight 1-tick (`33.3ms`) `OFF -> RE-ON` separation (`K.TICK_SEC = 0.042`, `pipe_gap` `0.038–0.044s`) instead of 2 ticks (`58–65ms`) that exposed `1 HP` twice as long",
-			"2) Filtered Huskar's `Burning Spears` self-cost out of `state.last_hit_at` in `H.update_dots_and_hp` to prevent false `POST_HIT` right before an enemy swing (case `#8` `HP=399`)",
-			"3) Added `recover_until_clk` check to `H.try_abuse_shield`, `H.try_abuse_heal` & `force_emg`, plus `450` auto-cap for Huskar against Axe / heavy hits",
-			"4) Added exact `HERO DIED!` & `MOD_DESTROY` telemetry (`prev_hp`, `thr`, `fsm`, `cd`, `dt_off`, `dt_reon`, `reason`) in `arp_debug`",
+			"Major melee survival overhaul (Axe / 1v5, `v1.3.8`):",
+			"1) Fixed `hold_for_hit` vs `die_during_ramp` window mismatch (`0.17s` vs `0.30s`): toggles no longer fire into active `0.18–0.30s` melee swings that kill mid-ramp",
+			"2) Blocked `EMERG_SYNC` from suiciding into `1 HP` during `die_in_1hp_gap`, and stopped `update_dots_and_hp` from erasing active `enemy_swings` `0.18s` early on unrelated Helix/creep damage",
+			"3) Tuned `RE-ON` gap cleanly past Dota 2's `0.036s` `toggle_cooldown` (`>= 41ms`), and cut stuck-OFF `Watchdog` recovery from `0.36s` down to `0.15s` when confirmed OFF",
+			"4) Fallback `atk` windups now guard `die_in_1hp_gap`, and Huskar's `auto_cap` scales to `480` against `>= 300` hits so tank-then-`POST_HIT` always has headroom",
 		},
 	},
 	CHANGELOG_HISTORY = {
+		{
+			ver = "v1.3.7",
+			ru = {
+				"Возвращён 1-тиковый зазор `0.042s`, фильтр самоурона `Burning Spears` на Huskar и подробный лог смерти `HERO DIED!`",
+			},
+			en = {
+				"Restored 1-tick `0.042s` gap, filtered Huskar `Burning Spears` self-damage & added `HERO DIED!` telemetry",
+			},
+		},
 		{
 			ver = "v1.3.6",
 			ru = {
@@ -2308,7 +2317,10 @@ function H.update_dots_and_hp(me, now, is_on)
 				state.last_hit_at = now
 				state.last_hit_dmg = delta
 				for k, sw in pairs(state.enemy_swings) do
-					if (now >= (sw.hit_at - 0.18) and now <= (sw.hit_at + 0.25)) or now > sw.expire_at then
+					-- Never erase an upcoming swing 180ms early on unrelated Helix/creep ticks! Only consume if at impact or matching damage.
+					local at_impact = now >= (sw.hit_at - 0.03) and now <= (sw.hit_at + 0.25)
+					local dmg_match = now >= (sw.hit_at - 0.12) and delta >= ((sw.dmg or 100) * 0.65)
+					if at_impact or dmg_match or now > sw.expire_at then
 						local rhy = state.enemy_rhythm[k]
 						if rhy then
 							rhy.last_landed_at = now
@@ -2815,7 +2827,7 @@ function H.scan_threats(me, now, force_scan)
 	if is_auto then
 		local single_max = math.max(max_close_hit, melee_incoming_dmg)
 		local auto_floor = is_huskar and 140 or 200
-		local auto_cap = (is_huskar and (axe_floor > 0 or single_max >= 360)) and 450 or (is_huskar and 400 or 500)
+		local auto_cap = (is_huskar and (axe_floor > 0 or single_max >= 300)) and 480 or (is_huskar and 400 or 500)
 		local dot_win_dmg = state.dot_active and math.max(25 * state.dot_count, state.dot_dps * 0.55) or 0
 		local aura_pad = enemy_aura_dps * 0.55
 		local m_pad = math.floor(38 + 160 * rtt + 220 * frame_dt + dot_win_dmg + aura_pad + 0.5)
@@ -3079,7 +3091,8 @@ function H.start_abuse_toggle(me, armlet, is_on, now, reason)
 		state.toggle_off_at = now
 		state.toggle_off_clk = clk
 		local tick_dt = (GlobalVars and GlobalVars.GetIntervalPerTick and GlobalVars.GetIntervalPerTick()) or 0.0333
-		local pipe_gap = (rtt <= 0.025) and math.max(0.038, tick_dt + 0.005) or math.max(K.TICK_SEC, tick_dt + 0.009)
+		-- Must clear Dota 2 item_armlet toggle_cooldown (0.036s) so RE-ON is never rejected by server tick T+1!
+		local pipe_gap = math.max(K.TICK_SEC, tick_dt + 0.009)
 		local gap_s = ui.pipeline:Get() and pipe_gap or (rtt + fdt)
 		state.re_on_due_at = now + gap_s
 		state.re_on_due_clk = clk + gap_s
@@ -3099,7 +3112,7 @@ function H.complete_re_on(me, armlet, is_on, now, src_tag)
 	local clk = os.clock()
 	local rtt = H.rtt()
 	local tick_dt = (GlobalVars and GlobalVars.GetIntervalPerTick and GlobalVars.GetIntervalPerTick()) or 0.0333
-	local min_pipe_gap = math.max(0.037, tick_dt + 0.004)
+	local min_pipe_gap = math.max(0.041, tick_dt + 0.008)
 	local elapsed_off = clk - (state.toggle_off_clk or 0)
 	if elapsed_off < min_pipe_gap then
 		return false
@@ -3118,7 +3131,7 @@ function H.complete_re_on(me, armlet, is_on, now, src_tag)
 				state.ramp_until = now + K.RAMP_TIME
 				-- Allow full +550/+660 HP Armlet strength ramp (0.60s) before starting another OFF->ON cycle!
 				state.recover_until_clk = clk + 0.59
-				local wd_wait = math.max(0.36, rtt + fdt * 3 + 0.22)
+				local wd_wait = math.max(0.15, rtt + fdt * 3 + 0.07)
 				state.watchdog_until = now + wd_wait
 				state.watchdog_until_clk = clk + wd_wait
 				state.last_order_at = now
@@ -3184,7 +3197,7 @@ function H.tick_toggle_fsm(me, armlet, is_on, now)
 				state.toggle_on_clk = clk
 				state.ramp_until = now + K.RAMP_TIME
 				state.recover_until_clk = clk + 0.59
-				local wd_wait = math.max(0.36, rtt + fdt * 3 + 0.22)
+				local wd_wait = math.max(0.18, rtt + fdt * 3 + 0.09)
 				state.watchdog_until = now + wd_wait
 				state.watchdog_until_clk = clk + wd_wait
 				state.last_order_at = now
@@ -3318,7 +3331,7 @@ function H.eval_toggle_safety(hp, hits)
 	local rtt = ping_out + ping_in
 	local fdt = H.frame_dt()
 	local tick_dt = (GlobalVars and GlobalVars.GetIntervalPerTick and GlobalVars.GetIntervalPerTick()) or 0.0333
-	local pipe_gap = ui.pipeline:Get() and math.max(K.TICK_SEC, tick_dt + 0.016) or (rtt + fdt)
+	local pipe_gap = ui.pipeline:Get() and math.max(K.TICK_SEC, tick_dt + 0.009) or (rtt + fdt)
 	local t_off_srv = ping_out
 	local t_on_srv = ping_out + pipe_gap + tick_dt * 0.5
 	local bonus_hp = state.armlet_bonus_hp or 550
@@ -3338,10 +3351,11 @@ function H.eval_toggle_safety(hp, hits)
 
 	for i = 1, #hits do
 		local h = hits[i]
-		-- Only count confirmed active hits/projectiles/casts for hold_for_hit & stay_kills_soon (never speculative atk)
+		-- Confirmed hits drive EMERG_SYNC; fallback active melee windups ("atk") also guard die_in_1hp_gap & hold_for_hit!
 		local confirmed = not h.speculative
+		local melee_guard = confirmed or (h.src == "atk")
 		local eta_srv = math.max(0, h.eta - ping_in)
-		if confirmed and eta_srv < soonest_srv then
+		if melee_guard and eta_srv < soonest_srv then
 			soonest_srv = eta_srv
 			soonest_dmg = h.dmg
 		end
@@ -3355,13 +3369,13 @@ function H.eval_toggle_safety(hp, hits)
 		if confirmed and h.is_stun and eta_srv > (t_on_srv + 0.04) and eta_srv <= 0.45 and hp <= 340 then
 			can_pre_stun = true
 		end
-		if confirmed and eta_srv >= math.max(0.003, t_off_srv - 0.008) then
+		if melee_guard and eta_srv >= math.max(0.003, t_off_srv - 0.008) then
 			if eta_srv <= (t_on_srv + fdt * 0.75) then
 				cum_toggle_dmg = cum_toggle_dmg + h.dmg
 				if (hp_off - cum_toggle_dmg) <= 2 then
 					die_in_1hp_gap = true
 				end
-			elseif eta_srv <= ramp_check_win then
+			elseif confirmed and eta_srv <= ramp_check_win then
 				cum_toggle_dmg = cum_toggle_dmg + h.dmg
 				local ramp_hp = hp_off + math.min(bonus_hp, ((eta_srv - t_on_srv) / 0.60) * bonus_hp) - cum_toggle_dmg
 				if ramp_hp <= true_lethal_floor then
@@ -3371,10 +3385,10 @@ function H.eval_toggle_safety(hp, hits)
 		end
 	end
 
-	-- ONLY hold before hit if a confirmed hit lands within <=0.095s, toggling dies on it, AND current HP tanks it safely!
+	-- Hold whenever toggling now would die at 1 HP OR mid-ramp while staying cleanly tanks the hit!
 	local stay_hp_safe = (hp - soon_stay_dmg) > safe_tank_floor
 	local stay_kills_soon = soon_stay_dmg > 0 and (hp - soon_stay_dmg) <= true_lethal_floor
-	local hold_for_hit = (soonest_srv <= (t_on_srv + 0.095)) and (die_in_1hp_gap or die_during_ramp) and stay_hp_safe
+	local hold_for_hit = (soonest_srv <= ramp_check_win) and (die_in_1hp_gap or die_during_ramp) and stay_hp_safe
 	if die_in_1hp_gap or die_during_ramp then
 		can_pre_stun = false
 	end
@@ -3514,8 +3528,8 @@ function H.run_armlet_logic(me, armlet, now)
 		end
 	elseif in_abuse_threat and cd <= 0.005 and os.clock() >= (state.recover_until_clk or 0) then
 		local bonus_hp = state.armlet_bonus_hp or 550
-		-- Emergency toggle if confirmed incoming swing/spell/projectile would kill if we stay!
-		if sim.stay_kills_soon and hp < (bonus_hp - 10) then
+		-- Emergency toggle ONLY if confirmed hit kills staying AND our OFF->RE-ON clears before impact!
+		if sim.stay_kills_soon and (not sim.die_in_1hp_gap) and hp < (bonus_hp - 10) then
 			if H.start_abuse_toggle(me, armlet, true, now, "EMERG_SYNC") then return end
 		end
 		-- Lethal projectile / cast incoming
@@ -3534,10 +3548,11 @@ function H.run_armlet_logic(me, armlet, now)
 			local toggle_thr = math.min(thr, 500)
 			local post_cap = is_auto and 500 or toggle_thr
 			local post_hit_thr = is_auto and math.min(math.max(toggle_thr, state.max_close_hit + 55), post_cap, 500) or toggle_thr
-			if just_hit and hp <= post_hit_thr then
+			local safe_win = H.is_safe_toggle_window(hp, now, any_proj, proj_eta, proj_dmg, melee_dmg)
+			if just_hit and hp <= post_hit_thr and safe_win then
 				if H.start_abuse_toggle(me, armlet, true, now, "POST_HIT") then return end
 			elseif hp <= toggle_thr then
-				if H.is_safe_toggle_window(hp, now, any_proj, proj_eta, proj_dmg, melee_dmg) then
+				if safe_win then
 					if H.start_abuse_toggle(me, armlet, true, now, "THR_" .. tostring(toggle_thr)) then return end
 				else
 					H.dbg_gate("safe_win", string.format("is_safe_toggle_window=false HP=%d proj_eta=%.3f", hp, proj_eta or 99))

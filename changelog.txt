@@ -1,3 +1,17 @@
+[v1.3.8]
+ru:
+- Крупный фикс выживаемости в ближнем бою (Axe / 1v5):
+  - Исправлена критическая дыра в `hold_for_hit` vs `die_during_ramp` (`0.17s` vs `0.30s`): раньше в окне замаха Axe `0.18–0.30s` `POST_HIT` всё равно выключал Армлет и умирал в разгон HP
+  - `EMERG_SYNC` больше не прыгает в `1 HP` во время `die_in_1hp_gap`, а `update_dots_and_hp` больше не стирает чужой активный замах (`enemy_swings`) за `0.18s` до удара из-за урона Helix/крипа
+  - Зазор `RE-ON` откалиброван строго выше серверного `toggle_cooldown = 0.036s` из `items.json` (`>= 41мс`), а `Watchdog` ускорен с `0.36s` до `0.15s` при подтверждённом `OFF`
+  - Резервные мили-атаки (`src=atk`) теперь защищают от `die_in_1hp_gap`, а потолок Huskar при уроне `>= 300` расширен до `480` для запаса на `POST_HIT`
+en:
+- Major melee survival overhaul (Axe / 1v5):
+  - Fixed `hold_for_hit` vs `die_during_ramp` window mismatch (`0.17s` vs `0.30s`) so `POST_HIT` no longer toggles into active `0.18–0.30s` melee swings that kill mid-ramp
+  - Blocked `EMERG_SYNC` from suiciding into `1 HP` during `die_in_1hp_gap`, and stopped `update_dots_and_hp` from clearing active `enemy_swings` `0.18s` early on Helix/creep damage
+  - Tuned `RE-ON` spacing cleanly above Dota 2's `0.036s` `toggle_cooldown` (`>= 41ms`), and cut stuck-OFF `Watchdog` wait from `0.36s` down to `0.15s` when confirmed OFF
+  - Fallback `atk` windups now guard `die_in_1hp_gap`, and Huskar's `auto_cap` scales to `480` against `>= 300` hits for clean tank-then-`POST_HIT` headroom
+
 [v1.3.7]
 ru:
 - Фикс по четвёртому `debug.log` (`#7` `HP=159` и `#8` `HP=399` на Huskar):
