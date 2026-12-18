@@ -1,3 +1,15 @@
+[v1.2.1]
+ru:
+- Исправлена ошибка в `scan_threats` (переменная `ping` вместо `rtt` рядом с Axe), из-за которой перестали обновляться порог и `ШАНС %` (зависал на 99%)
+- Добавлен полный расчёт предметов врага в абузе: `Ethereal Blade`, `Dagon 1–5`, `Shiva's Guard`, `Khanda / Phylactery`, `Parasma / Witch Blade`, `Bloodthorn / Orchid`, `Overwhelming Blink`, `Radiance`, `Spirit Vessel / Urn`, `Mjollnir Static`, `Silver Edge / Shadow Blade`, `Abyssal / Basher` и `Scythe of Vyse (Hex)`
+- Жёсткое ограничение **500 HP** в ползунке ручного порога (`100–500 HP`) и в автоматическом расчёте порога сброса + мгновенное обновление при смене режима/ползунка
+- Калибровка `ШАНС %`: при наличии угроз или DoT больше не зависает на `99%`, точно учитывает предметы врага, бурст, дизейблы (Hex/Bash), щиты и хил
+en:
+- Fixed `scan_threats` runtime error (`ping` vs `rtt` near Axe) that froze threshold updates and stuck `Survival %` at `99%`
+- Added full enemy offensive items calculation: `Ethereal Blade`, `Dagon 1–5`, `Shiva's Guard`, `Khanda / Phylactery`, `Parasma / Witch Blade`, `Bloodthorn / Orchid`, `Overwhelming Blink`, `Radiance`, `Spirit Vessel / Urn`, `Mjollnir Static`, `Silver Edge / Shadow Blade`, `Abyssal / Basher` & `Scythe of Vyse (Hex)`
+- Enforced strict **500 HP** ceiling on both manual HP Threshold slider (`100–500 HP`) and Automatic Calculation reset threshold, with instant response
+- Re-calibrated `Survival %`: accurately factors enemy items, burst, Hex/Bash disable risk, DoTs/auras, Shields & Heals without locking at `99%` in combat
+
 [v1.2.0]
 ru:
 - Движок переключения уровня «читер» (`OnFrame` + симуляция рампы + идеальный тайминг):

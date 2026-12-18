@@ -1,4 +1,4 @@
--- Armlet Pro v1.2.0 for Umbrella API v2.0
+-- Armlet Pro v1.2.1 for Umbrella API v2.0
 -- Menu path: Miscellaneous -> In Game -> Armlet Pro
 -- Frame-0 Pipelined Armlet Abuse, True Auto vs Manual HP Threshold (1v1-5v1),
 -- Heal & Shield Abuse Bridging, Pre-Illusion Armlet Enable, Blade Mail Cancel, Big Center Conflict Warning & Fixed HUD
@@ -518,7 +518,7 @@ local L = loc.Get
 local K = {
 	ORDER_ID = "armlet_pro_toggle",
 	DB_KEY = "armlet_pro",
-	VERSION = "v1.2.0",
+	VERSION = "v1.2.1",
 	UPD_HEAD_API = "https://api.github.com/repos/ro33-it/armlet-pro/git/ref/heads/main",
 	UPD_MIRRORS = {
 		{ name = "GitHub Raw", base = "https://raw.githubusercontent.com/ro33-it/armlet-pro/", bust = true },
@@ -532,21 +532,30 @@ local K = {
 	UPD_CHECK_SEC = 300,
 	CHANGELOG = {
 		ru = {
-			"Движок переключения уровня «читер» (OnFrame + симуляция рампы + идеальный тайминг):",
-			"1) Пайплайн `RE-ON` и `POST_HIT` теперь исполняются в `script.OnFrame()` за точные ~35мс (ровно 1 серверный тик) вместо 66–99мс в `OnUpdate`",
-			"2) Исправлен баг с `RTT`: `watchdog_on` теперь подтверждает успешный RE-ON по реальному серверному КД Армлета (`cd > 0.10`) и полному RTT — исключены двойные сбросы и залипания при любом пинге",
-			"3) Умный солвер окна абуза: никогда не сбрасывает Армлет до 1 HP прямо перед летящей тычкой, если текущее HP переживает удар — впитывает удар и мгновенно абузит в окне КД атаки (`POST_HIT`), а при неминуемом летальном ударе заранее прожимает щит/хил",
-			"4) Учёт `data.castpoint`, `OnUnitAnimationEnd` (отмена фейк-атак), критов на снарядах дальников, `Echo Sabre / Harpoon / Geminate / Counter Helix`, живого `DoT DPS` и калиброванный расчёт `ШАНС %`",
+			"Расчёт предметов врага, ограничение порога 500 HP и починка ШАНС %:",
+			"1) Исправлена ошибка в `scan_threats` (переменная `ping` вместо `rtt` при проверке Axe), из-за которой переставали обновляться порог и `ШАНС %` (зависал на 99%)",
+			"2) Добавлен полный расчёт предметов врага в абузе: `Ethereal Blade`, `Dagon 1–5`, `Shiva's Guard`, `Khanda / Phylactery`, `Parasma / Witch Blade`, `Bloodthorn / Orchid`, `Overwhelming Blink`, `Radiance`, `Spirit Vessel / Urn`, `Mjollnir Static`, `Silver Edge / Shadow Blade`, `Abyssal / Basher` и `Hex (Scythe of Vyse)`",
+			"3) Жёсткое ограничение **500 HP** в ползунке ручного порога и в автоматическом расчёте порога сброса + мгновенный отклик при переключении режима/ползунка",
+			"4) Переработан расчёт выживаемости `ШАНС %`: при наличии врагов или DoT больше не застревает на `99%`, честно учитывает предметы врагов, бурст, дизейблы (Hex/Bash), щиты и хил",
 		},
 		en = {
-			"Cheater-grade toggle solver (OnFrame sub-frame FSM + ramp-survival simulation):",
-			"1) `RE-ON` & `POST_HIT` now execute inside `script.OnFrame()` at an exact ~35ms (1 server tick) instead of slipping to 66–99ms in `OnUpdate`",
-			"2) Fixed half-RTT `watchdog_on` bug: verifies RE-ON directly via server-confirmed Armlet cooldown (`cd > 0.10`) and full `RTT` (`ping_out + ping_in`)",
-			"3) Imminent-hit ramp solver: refuses to drop to 1 HP right into an incoming hit when current HP can tank it (tanks -> instant `POST_HIT` reset during attack cooldown), and bridges lethal bursts with instant Shield/Heal",
-			"4) Added `data.castpoint`, `OnUnitAnimationEnd` pump-fake cancel tracking, ranged projectile crit/proc damage, `Echo Sabre / Harpoon / Geminate / Counter Helix`, live `DoT DPS`, and calibrated `Survival %`",
+			"Enemy items calculation, strict 500 HP threshold cap & Survival % fix:",
+			"1) Fixed `scan_threats` runtime error (`ping` vs `rtt` on Axe check) that froze threshold updates and stuck `Survival %` at `99%`",
+			"2) Added comprehensive enemy items calculation: `Ethereal Blade`, `Dagon 1–5`, `Shiva's Guard`, `Khanda / Phylactery`, `Parasma / Witch Blade`, `Bloodthorn / Orchid`, `Overwhelming Blink`, `Radiance`, `Spirit Vessel / Urn`, `Mjollnir Static`, `Silver Edge / Shadow Blade`, `Abyssal / Basher` & `Scythe of Vyse (Hex)`",
+			"3) Strict **500 HP** cap enforced on both manual HP Threshold slider and Automatic Calculation reset threshold, with instant response when switching modes",
+			"4) Re-calibrated `Survival %`: accurately factors enemy items, burst, Hex/Bash disable risk, DoTs, Shields & Heals without sticking at `99%` in combat",
 		},
 	},
 	CHANGELOG_HISTORY = {
+		{
+			ver = "v1.2.0",
+			ru = {
+				"Суб-кадровый движок в `OnFrame()`, проверка RE-ON по серверному КД Армлета (`cd > 0.10`), симулятор рампы и солвер входящих ударов",
+			},
+			en = {
+				"Sub-frame `OnFrame()` pipeline, server-CD `watchdog_on` (`cd > 0.10`), ramp simulation & imminent-hit solver",
+			},
+		},
 		{
 			ver = "v1.1.1",
 			ru = {
@@ -1031,8 +1040,8 @@ do
 	ui.cancel_attack_bm = g_core:Switch("arp_cancel_attack_bm", true, "panorama/images/items/blade_mail_png.vtex_c")
 	ui.cancel_attack_bm:ToolTip("arp_cancel_attack_bm_tip")
 
-	-- Threshold group: strictly 2 main controls (HP Threshold locked in Auto mode + pure Automatic Calculation)
-	ui.hp_thr = g_thr:Slider("arp_hp_thr", 100, 1500, 280, "%d HP")
+	-- Threshold group: strictly 2 main controls (HP Threshold capped at 500 HP + pure Automatic Calculation)
+	ui.hp_thr = g_thr:Slider("arp_hp_thr", 100, 500, 280, "%d HP")
 	ui.hp_thr:Icon("\u{f004}")
 	ui.hp_thr:ToolTip("arp_hp_thr_tip")
 
@@ -1144,7 +1153,19 @@ do
 		ui.hud_world:Disabled(not on)
 	end
 	ui.enable:SetCallback(refresh_disabled)
-	ui.auto_thr:SetCallback(refresh_disabled)
+	ui.auto_thr:SetCallback(function()
+		state.peak_thr_at = 0
+		state.last_scan_at = 0
+		refresh_disabled()
+	end)
+	ui.hp_thr:SetCallback(function()
+		if not ui.auto_thr:Get() then
+			local m = H.clamp(ui.hp_thr:Get() or 280, 100, 500)
+			state.dyn_thr = m
+			state.peak_thr = m
+			state.peak_thr_at = 0
+		end
+	end)
 	ui.auto_off_safe:SetCallback(refresh_disabled)
 	ui.hud_enable:SetCallback(refresh_disabled)
 	ui.hud_compact:SetCallback(refresh_disabled)
@@ -1460,12 +1481,22 @@ function H.unit_hit_damage(u, me, arm_m, mag_m, blk, s_amp, illu_mult)
 	end
 	if NPC.GetItem(u, "item_basher", true) or NPC.GetItem(u, "item_abyssal_blade", true) then
 		has_bash = true
+		proc_phys = proc_phys + 65
+	end
+	if NPC.HasModifier(u, "modifier_item_silver_edge_windwalk") then
+		proc_phys = proc_phys + 160
+	elseif NPC.HasModifier(u, "modifier_item_invisibility_edge_windwalk") then
+		proc_phys = proc_phys + 150
 	end
 	if NPC.GetItem(u, "item_monkey_king_bar", true) then proc_magic = proc_magic + 70 end
-	if NPC.GetItem(u, "item_maelstrom", true) then proc_magic = proc_magic + 45 end
-	if NPC.GetItem(u, "item_mjollnir", true) then proc_magic = proc_magic + 60 end
+	if NPC.GetItem(u, "item_maelstrom", true) then proc_magic = proc_magic + 60 end
+	if NPC.GetItem(u, "item_mjollnir", true) then proc_magic = proc_magic + 85 end
 	if NPC.GetItem(u, "item_bloodthorn", true) then proc_magic = proc_magic + 55 end
 	if NPC.GetItem(u, "item_revenants_brooch", true) then proc_magic = proc_magic + (raw_atk * 0.55) end
+	if NPC.GetItem(u, "item_witch_blade", true) or NPC.GetItem(u, "item_devastator", true) then
+		local u_int = (Hero.GetIntellectTotal and Hero.GetIntellectTotal(u)) or 50
+		proc_magic = proc_magic + u_int * 0.75
+	end
 	if NPC.GetItem(u, "item_diffusal_blade", true) or NPC.GetItem(u, "item_disperser", true) then
 		proc_phys = proc_phys + 40
 	end
@@ -1476,6 +1507,110 @@ function H.unit_hit_damage(u, me, arm_m, mag_m, blk, s_amp, illu_mult)
 	local phys_total = math.max(0, (raw_atk * max_crit_mult + extra_flat + proc_phys) * arm_m - blk)
 	local single_hit = phys_total + (proc_magic * (1.0 + amp) * mag_m) + proc_pure
 	return single_hit, single_hit * hit_mult, has_bash
+end
+
+function H.eval_enemy_items(u, me, d, move_spd, s_amp, arm_m, mag_m)
+	local best_it1, best_it2 = 0, 0
+	local aura_dps = 0
+	local has_disable = false
+	local has_vessel = false
+	local eblade_amp = 1.0
+	local muted = NPC.HasState and NPC.HasState(u, Enum.ModifierState.MODIFIER_STATE_MUTED)
+	local mana = (NPC.GetMana and NPC.GetMana(u)) or 9999
+
+	local function push_it(v)
+		if v > best_it1 then
+			best_it2 = best_it1
+			best_it1 = v
+		elseif v > best_it2 then
+			best_it2 = v
+		end
+	end
+
+	-- Aura / active-buff items around enemy (apply even if muted or already active)
+	if d <= 750 and NPC.GetItem(u, "item_radiance", true) then
+		aura_dps = aura_dps + 60 * mag_m * (1.0 + s_amp)
+	end
+	if NPC.HasModifier and NPC.HasModifier(u, "modifier_item_mjollnir_static") and d <= 900 then
+		push_it(180 * (1.0 + s_amp) * mag_m)
+	end
+
+	if not muted then
+		local approach = move_spd * 0.35 + 120
+		local function item_ready(name, max_rng)
+			local it = NPC.GetItem(u, name, true)
+			if not it or not Ability.IsReady(it) then return nil end
+			if (Ability.GetManaCost(it) or 0) > mana then return nil end
+			local cr = (Ability.GetCastRange and Ability.GetCastRange(it)) or max_rng
+			if cr <= 0 then cr = max_rng end
+			if d > (cr + approach) then return nil end
+			return it
+		end
+
+		for dg = 1, #K.DAGONS do
+			local dab = item_ready(K.DAGONS[dg], 800)
+			if dab then
+				local d_raw = Ability.GetSpecialValueFor and Ability.GetSpecialValueFor(dab, "damage") or (300 + dg * 100)
+				push_it(d_raw * (1.0 + s_amp) * mag_m)
+			end
+		end
+
+		local eb = item_ready("item_ethereal_blade", 800)
+		if eb then
+			local attr_v = 75
+			if Hero and Hero.GetPrimaryAttribute and Enum and Enum.Attributes then
+				local pa = Hero.GetPrimaryAttribute(me)
+				if pa == Enum.Attributes.DOTA_ATTRIBUTE_STRENGTH then
+					attr_v = (Hero.GetStrengthTotal and Hero.GetStrengthTotal(me)) or 75
+				elseif pa == Enum.Attributes.DOTA_ATTRIBUTE_AGILITY then
+					attr_v = (Hero.GetAgilityTotal and Hero.GetAgilityTotal(me)) or 75
+				elseif pa == Enum.Attributes.DOTA_ATTRIBUTE_INTELLECT then
+					attr_v = (Hero.GetIntellectTotal and Hero.GetIntellectTotal(me)) or 75
+				else
+					attr_v = (((Hero.GetStrengthTotal and Hero.GetStrengthTotal(me)) or 50)
+						+ ((Hero.GetAgilityTotal and Hero.GetAgilityTotal(me)) or 50)
+						+ ((Hero.GetIntellectTotal and Hero.GetIntellectTotal(me)) or 50)) * 0.45
+				end
+			end
+			eblade_amp = 1.40
+			push_it((50 + attr_v * 1.5) * (1.0 + s_amp) * mag_m * 1.25)
+		end
+
+		if item_ready("item_shivas_guard", 750) then
+			push_it(200 * (1.0 + s_amp) * mag_m)
+		end
+		if item_ready("item_overwhelming_blink", 1200) then
+			local st = (Hero.GetStrengthTotal and Hero.GetStrengthTotal(u)) or 80
+			push_it((100 + st * 0.5) * (1.0 + s_amp) * mag_m)
+		end
+		if item_ready("item_angels_demise", 900) then
+			push_it(250 * (1.0 + s_amp) * mag_m)
+		elseif item_ready("item_phylactery", 900) then
+			push_it(150 * (1.0 + s_amp) * mag_m)
+		end
+		if item_ready("item_bloodthorn", 900) then
+			push_it(240 * (1.0 + s_amp) * mag_m)
+		elseif item_ready("item_orchid", 900) then
+			push_it(150 * (1.0 + s_amp) * mag_m)
+		end
+		if item_ready("item_spirit_vessel", 950) then
+			aura_dps = aura_dps + (55 * (1.0 + s_amp) * mag_m)
+			push_it(160 * (1.0 + s_amp) * mag_m)
+			has_vessel = true
+		elseif item_ready("item_urn_of_shadows", 950) then
+			aura_dps = aura_dps + (30 * (1.0 + s_amp) * mag_m)
+			push_it(90 * (1.0 + s_amp) * mag_m)
+		end
+		if item_ready("item_abyssal_blade", 200) then
+			has_disable = true
+			push_it(120 * arm_m)
+		end
+		if item_ready("item_sheepstick", 800) then
+			has_disable = true
+		end
+	end
+
+	return best_it1, best_it2, has_disable, aura_dps, eblade_amp, has_vessel
 end
 
 function H.mitigate(me, raw, kind)
@@ -2012,6 +2147,8 @@ function H.scan_threats(me, now, force_scan)
 	local enemy_near = false
 	local safe_for_off = true
 	local has_bash_threat = false
+	local has_disable_threat = false
+	local enemy_aura_dps = 0
 	local hero_cnt = 0
 	local focus_cnt = 0
 	local seen_idx = {}
@@ -2179,7 +2316,7 @@ function H.scan_threats(me, now, force_scan)
 													local dunk = Ability.GetLevelSpecialValueFor(ab, "damage") or K.AXE_DUNK_THR[lvl] or 350
 													local c_rng = (Ability.GetCastRange and Ability.GetCastRange(ab)) or 175
 													if d <= math.max(550, c_rng + 350) then
-														local af = dunk + 65 + (ping * 260)
+														local af = dunk + 65 + (rtt * 140)
 														if af > axe_floor then axe_floor = af end
 													end
 												else
@@ -2220,21 +2357,23 @@ function H.scan_threats(me, now, force_scan)
 										end
 									end
 								end
-								if not NPC.HasState(u, Enum.ModifierState.MODIFIER_STATE_MUTED) then
-									for dg = 1, #K.DAGONS do
-										local dab = NPC.GetItem(u, K.DAGONS[dg], true)
-										if dab and Ability.IsReady(dab) and d <= 900
-											and (not Ability.IsOwnersManaEnough or Ability.IsOwnersManaEnough(dab)) then
-											local d_raw = Ability.GetSpecialValueFor and Ability.GetSpecialValueFor(dab, "damage") or (300 + dg * 100)
-											local d_mit = d_raw * (1.0 + s_amp) * mag_m
-											if d_mit > best_spell1 then
-												best_spell2 = best_spell1
-												best_spell1 = d_mit
-											elseif d_mit > best_spell2 then
-												best_spell2 = d_mit
-											end
+								local it_b1, it_b2, it_dis, it_aura_dps, eb_amp = H.eval_enemy_items(u, me, d, move_spd, s_amp, arm_m, mag_m)
+								if it_dis then has_disable_threat = true end
+								enemy_aura_dps = enemy_aura_dps + it_aura_dps
+								local item_nukes = { it_b1, it_b2 }
+								for ni = 1, 2 do
+									local iv = item_nukes[ni]
+									if iv > 0 then
+										if iv > best_spell1 then
+											best_spell2 = best_spell1
+											best_spell1 = iv
+										elseif iv > best_spell2 then
+											best_spell2 = iv
 										end
 									end
+								end
+								if eb_amp > 1.0 then
+									best_spell1 = best_spell1 * 1.15
 								end
 							end
 
@@ -2366,17 +2505,19 @@ function H.scan_threats(me, now, force_scan)
 	state.has_bash_threat = has_bash_threat
 
 	-- 4. Exact Dual-Threshold Formula:
-	--    Auto Calculation ON -> smart reset floor around single-hit + ping/FPS/DoT buffer (avoids useless 510 resets for +40 HP)
-	--    Auto Calculation OFF -> strictly uses manual ui.hp_thr slider!
+	--    Auto Calculation ON -> capped strictly at 500 HP (Armlet max bonus +550 HP)
+	--    Auto Calculation OFF -> strictly uses manual ui.hp_thr slider (100..500 HP)
 	local is_huskar = ui.huskar_mode:Get() and NPC.GetUnitName(me) == "npc_dota_hero_huskar"
 	local raw_thr
 	local raw_protect
+	local is_auto = ui.auto_thr:Get()
 
-	if ui.auto_thr:Get() then
+	if is_auto then
 		local auto_floor = is_huskar and 140 or 190
-		local auto_cap = is_huskar and 475 or 490
+		local auto_cap = 500
 		local dot_win_dmg = state.dot_active and math.max(25 * state.dot_count, state.dot_dps * 0.60) or 0
-		local m_pad = math.floor(38 + 200 * rtt + 260 * frame_dt + dot_win_dmg + 0.5)
+		local aura_pad = enemy_aura_dps * 0.60
+		local m_pad = math.floor(38 + 200 * rtt + 260 * frame_dt + dot_win_dmg + aura_pad + 0.5)
 		local single_max = math.max(max_close_hit, melee_incoming_dmg)
 		local raw_calc = math.max(
 			auto_floor,
@@ -2386,65 +2527,62 @@ function H.scan_threats(me, now, force_scan)
 		local toggle_calc = math.ceil(raw_calc / 10) * 10
 		if axe_floor > 0 then
 			toggle_calc = math.max(toggle_calc, math.ceil(axe_floor / 10) * 10)
-			auto_cap = math.max(auto_cap, 520)
 		end
 		raw_thr = H.clamp(toggle_calc, auto_floor, auto_cap)
 
-		local focus_extra = 55 * math.max(0, focus_cnt - 1) + (has_bash_threat and 75 or 0)
+		local focus_extra = 55 * math.max(0, focus_cnt - 1) + (has_bash_threat and 75 or 0) + (has_disable_threat and 110 or 0)
 		local surv_calc = math.floor(math.max(total_burst, cycle_pressure * 1.15) + m_pad + focus_extra - shield_absorb + 0.5)
 		raw_protect = H.clamp(surv_calc, 280, 1600)
 	else
-		local manual_t = ui.hp_thr:Get() or 280
+		local manual_t = H.clamp(ui.hp_thr:Get() or 280, 100, 500)
 		raw_thr = manual_t
 		raw_protect = math.max(manual_t, 280 + hero_cnt * 130)
 		if axe_floor > 0 then
-			raw_thr = math.max(raw_thr, math.floor(axe_floor))
+			raw_thr = H.clamp(math.max(raw_thr, math.floor(axe_floor)), 100, 500)
 			raw_protect = math.max(raw_protect, math.floor(axe_floor))
 		end
 	end
 
-	local hold_sec = 1.25
-	if raw_thr >= state.peak_thr then
+	local hold_sec = is_auto and 1.25 or 0
+	if raw_thr >= state.peak_thr or hold_sec == 0 or (now - state.peak_thr_at) >= hold_sec then
 		state.peak_thr = raw_thr
 		state.peak_thr_at = now
-		state.dyn_thr = raw_thr
-	elseif (now - state.peak_thr_at) >= hold_sec then
-		state.peak_thr = raw_thr
 		state.dyn_thr = raw_thr
 	else
 		state.dyn_thr = state.peak_thr
 	end
-	if raw_protect >= state.peak_protect then
-		state.peak_protect = raw_protect
-		state.protect_thr = raw_protect
-	elseif (now - state.peak_thr_at) >= hold_sec then
+	if raw_protect >= state.peak_protect or hold_sec == 0 or (now - state.peak_thr_at) >= hold_sec then
 		state.peak_protect = raw_protect
 		state.protect_thr = raw_protect
 	else
 		state.protect_thr = state.peak_protect
 	end
 
-	-- 5. Compute Realistic 1-Cycle Sigmoid Survival Chance % (Models Hit-Wait + Post-Hit Reset + Shields/Heals)
+	-- 5. Calibrated Survival Chance % (Accounts for enemy items, burst, Hex/Bash disables, DoT/Aura & Shields/Heals)
 	if state.ice_blast_active then
 		state.survival_pct = 8
-	elseif #threats == 0 and (not state.dot_active) then
+	elseif #threats == 0 and (not state.dot_active) and enemy_aura_dps < 5 then
 		state.survival_pct = 99
 	else
-		local hp_cushion = math.max(0, hp - state.dyn_thr) * 0.35
-		local armlet_cap = 530
-		local eff_sustain = armlet_cap + (ready_sustain * 0.90) + hp_cushion
-		local dot_threat = state.dot_active and math.max(95 + state.dot_count * 45, state.dot_dps * 0.65) or 0
-		local cycle_threat = math.max(cycle_pressure, active_burst * 0.72, dot_threat)
+		local hp_cushion = math.min(180, math.max(0, hp - state.dyn_thr) * 0.25)
+		local armlet_cap = 500
+		local eff_sustain = armlet_cap + (ready_sustain * 0.78) + hp_cushion
+		local dot_threat = (state.dot_active and math.max(95 + state.dot_count * 45, state.dot_dps * 0.65) or 0) + enemy_aura_dps * 0.65
+		local cycle_threat = math.max(cycle_pressure, active_burst * 0.75, immediate_burst * 0.88, total_burst * 0.44, dot_threat)
 		local ratio = cycle_threat / math.max(1, eff_sustain)
-		local base_c = 100 / (1 + math.exp(5.2 * (ratio - 1.02)))
-		local lat_pen = H.clamp(1.0 - math.max(0, (rtt - 0.10) * 0.85) - (has_bash_threat and 0.12 or 0), 0.42, 1.0)
+		local base_c = 100 / (1 + math.exp(4.8 * (ratio - 1.00)))
+		local lat_pen = H.clamp(
+			1.0 - math.max(0, (rtt - 0.10) * 0.85) - (has_bash_threat and 0.12 or 0) - (has_disable_threat and 0.18 or 0),
+			0.38,
+			1.0
+		)
 		if state.dot_active and state.dot_fastest_iv <= 0.25 then
 			lat_pen = lat_pen * 0.85
 		end
-		if max_close_hit >= (540 + ready_sustain) then
+		if max_close_hit >= (500 + ready_sustain) then
 			base_c = math.min(base_c, 22)
 		end
-		state.survival_pct = H.clamp(math.floor(base_c * lat_pen + 0.5), 10, 99)
+		state.survival_pct = H.clamp(math.floor(base_c * lat_pen + 0.5), 10, 95)
 	end
 
 	state.last_enemy_near = enemy_near
@@ -2880,7 +3018,7 @@ function H.fast_frame_tick()
 	local cd = Ability.GetCooldown(armlet) or 0
 	if cd > 0.005 or now < state.ramp_until then return end
 	if (now - state.last_hit_at) <= 0.14 then
-		local post_thr = math.min(485, math.max(state.dyn_thr, state.max_close_hit + 55))
+		local post_thr = math.min(500, math.max(state.dyn_thr, state.max_close_hit + 55))
 		if hp <= post_thr then
 			local hits = H.collect_imminent_hits(me, now)
 			local fatal_floor = math.max(35, state.axe_dunk_floor)
@@ -2970,8 +3108,8 @@ function H.run_armlet_logic(me, armlet, now)
 			-- Deliberately hold ON so current HP absorbs hit -> POST_HIT fires on frame 0 after impact!
 		elseif not sim.toggle_would_die then
 			local just_hit = (now - state.last_hit_at) <= 0.22
-			local toggle_thr = math.min(thr, 490)
-			local post_hit_thr = math.min(math.max(toggle_thr, state.max_close_hit + 55), 485)
+			local toggle_thr = math.min(thr, 500)
+			local post_hit_thr = math.min(math.max(toggle_thr, state.max_close_hit + 55), 500)
 			if just_hit and hp <= post_hit_thr then
 				if H.start_abuse_toggle(me, armlet, true, now, "POST_HIT") then
 					return
