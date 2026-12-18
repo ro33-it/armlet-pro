@@ -1,3 +1,13 @@
+[v1.4.3]
+ru:
+- Калибровка реального входящего урона и брони при выключении Армлета (`arm_m_off` + 2-ударный детектор `obs_hit_a/obs_hit_b`):
+  - `H.scan_threats` учитывает потерю +4/+5 активной брони Армлета (`arm_m_off`) в момент переключения, чтобы не занижать урон врага на `12–16%`
+  - 2-ударный фильтр реального урона `min(obs_hit_a, obs_hit_b)` автоматически корректирует `max_close_hit`, порог `dyn_thr` и `eval_toggle_safety`, если API занизило зелёный бонус-урон (например `181 + 110`), игнорируя одиночные криты и Helix
+en:
+- Armlet-OFF armor & 2-hit live damage calibration (`arm_m_off` + `obs_hit_a/obs_hit_b`):
+  - `H.scan_threats` evaluates enemy attacks using armor without Armlet's +4/+5 active bonus (`arm_m_off`) so OFF-window hits aren't underestimated by `12–16%`
+  - 2-hit `min(obs_hit_a, obs_hit_b)` observed damage calibration auto-adjusts `max_close_hit`, `dyn_thr` & `eval_toggle_safety` when green `+110` bonus attack damage is underreported, without false triggers from single Crit/Helix procs
+
 [v1.4.2]
 ru:
 - Уточнение авто-расчёта порога HP в `H.scan_threats` и `H.eval_enemy_items`:

@@ -518,7 +518,7 @@ local L = loc.Get
 local K = {
 	ORDER_ID = "armlet_pro_toggle",
 	DB_KEY = "armlet_pro",
-	VERSION = "v1.4.2",
+	VERSION = "v1.4.3",
 	UPD_HEAD_API = "https://api.github.com/repos/ro33-it/armlet-pro/git/ref/heads/main",
 	UPD_MIRRORS = {
 		{ name = "GitHub Raw", base = "https://raw.githubusercontent.com/ro33-it/armlet-pro/", bust = true },
@@ -532,17 +532,26 @@ local K = {
 	UPD_CHECK_SEC = 300,
 	CHANGELOG = {
 		ru = {
-			"Уточнение авто-расчёта порога HP (`v1.4.2`):",
-			"1) Мгновенные готовые нюки (`Dagon`, `E-Blade`, `Shiva` и быстрые касты `<= 0.15s` в радиусе применения) и направленные вплотную ульты/скиллы теперь напрямую повышают авто-порог `dyn_thr`, а не дают лишь ~16% веса до начала анимации",
-			"2) Исправлен независимый таймер `state.peak_protect_at` для удержания защитного порога `protect_thr`",
+			"Калибровка реального урона и брони при абузе (`v1.4.3`):",
+			"1) В `H.scan_threats` расчёт физ. урона врага теперь учитывает потерю +4/+5 брони Армлета (`arm_m_off`) на момент выключения, а не только завышенную броню во время активного Армлета",
+			"2) Добавлен 2-ударный калибратор реального входящего урона (`obs_hit_a / obs_hit_b` -> `min` последних ударов в `H.update_dots_and_hp`, `H.scan_threats` и `H.collect_imminent_hits`): если API недосчитал зелёный бонус-урон врага (например `181 + 110`) или пассивку, порог `dyn_thr` и защита `hold_for_hit` автоматически подстраиваются по факту первых двух тычек без ложных срабатываний от одиночных критов/Helix",
 		},
 		en = {
-			"Auto-HP threshold refinement (`v1.4.2`):",
-			"1) Ready instant nukes (`Dagon`, `E-Blade`, `Shiva` & `<= 0.15s` fast casts in range) and facing burst spells now scale `dyn_thr` directly instead of contributing only ~16% pre-cast weight",
-			"2) Split independent `state.peak_protect_at` timer for `protect_thr` peak hold",
+			"Armlet-OFF armor & live 2-hit damage calibration (`v1.4.3`):",
+			"1) `H.scan_threats` now evaluates incoming physical hits using Armlet-OFF armor (`arm_m_off`, subtracting +4/+5 active armor) instead of underestimating hits with active bonus armor",
+			"2) Added 2-hit median-like observed hit calibration (`obs_hit_a / obs_hit_b` -> `min` across `3.5s` in `H.update_dots_and_hp`, `H.scan_threats` & `H.collect_imminent_hits`): catches unaccounted green `+110` bonus attack damage automatically within 2 hits without reacting to 1-hit Crit/Helix spikes",
 		},
 	},
 	CHANGELOG_HISTORY = {
+		{
+			ver = "v1.4.2",
+			ru = {
+				"Прямое масштабирование `dyn_thr` от готовых мгновенных нюков (`Dagon`, `E-Blade`, `Shiva` и `<=0.15s` касты) + независимый таймер `peak_protect_at`",
+			},
+			en = {
+				"Direct `dyn_thr` scaling from ready instant nukes (`Dagon`, `E-Blade`, `Shiva` & `<=0.15s` casts) + separate `peak_protect_at` timer",
+			},
+		},
 		{
 			ver = "v1.4.1",
 			ru = {
@@ -1387,6 +1396,9 @@ local state = {
 	enemy_close = {},
 	last_hit_at = 0,
 	last_hit_dmg = 0,
+	obs_hit_a = 0,
+	obs_hit_b = 0,
+	obs_hit_at = -99,
 	last_in_danger = false,
 	last_any_proj = false,
 	has_bash_threat = false,
@@ -2360,6 +2372,17 @@ function H.update_dots_and_hp(me, now, is_on)
 			if delta >= 12 and (not armlet_just_off) and (not is_huskar_spear_self) then
 				state.last_hit_at = now
 				state.last_hit_dmg = delta
+				if delta >= 25 then
+					local obs_cap = math.min(delta, 460)
+					if (now - (state.obs_hit_at or -99)) > 3.5 then
+						state.obs_hit_a = obs_cap
+						state.obs_hit_b = 0
+					else
+						state.obs_hit_b = state.obs_hit_a or 0
+						state.obs_hit_a = obs_cap
+					end
+					state.obs_hit_at = now
+				end
 				for k, sw in pairs(state.enemy_swings) do
 					-- Never erase an upcoming swing 180ms early on unrelated Helix/creep ticks! Only consume if at impact or matching damage.
 					local at_impact = now >= (sw.hit_at - 0.03) and now <= (sw.hit_at + 0.25)
@@ -2451,7 +2474,16 @@ function H.scan_threats(me, now, force_scan)
 		end
 		return prev.v
 	end
-	local arm_m = hold_res("phys", H.armor_mult(me))
+	local base_arm_m = H.armor_mult(me)
+	local eff_arm_m = base_arm_m
+	if H.has_armlet_mod(me) and NPC.GetPhysicalArmorValue then
+		local off_armor = (NPC.GetPhysicalArmorValue(me, false) or 0) - (state.is_sabatons and 5 or 4)
+		local off_arm_m = 1.0 - (0.06 * off_armor) / (1.0 + 0.06 * math.abs(off_armor))
+		if off_arm_m > eff_arm_m then
+			eff_arm_m = off_arm_m
+		end
+	end
+	local arm_m = hold_res("phys", eff_arm_m)
 	local mag_m = hold_res("magic", H.magic_mult(me))
 	local pure_m = 1.0
 	if NPC.HasState(me, Enum.ModifierState.MODIFIER_STATE_MAGIC_IMMUNE) then mag_m = math.min(mag_m, 0.45) end
@@ -2869,6 +2901,11 @@ function H.scan_threats(me, now, force_scan)
 	state.last_hero_cnt = hero_cnt
 	state.last_total_burst = total_burst
 	state.last_max_single = max_single
+	local obs_floor = ((now - (state.obs_hit_at or -99)) <= 3.5 and (state.obs_hit_b or 0) > 0)
+		and math.min(state.obs_hit_a or 0, state.obs_hit_b or 0) or 0
+	if obs_floor > max_close_hit * 1.12 then
+		max_close_hit = math.max(max_close_hit, obs_floor)
+	end
 	state.max_close_hit = max_close_hit
 	state.enemy_close = close_enemies
 	state.has_bash_threat = has_bash_threat
@@ -3342,18 +3379,21 @@ function H.collect_imminent_hits(me, now)
 		local seen_sw = {}
 		local tick_dt = (GlobalVars and GlobalVars.GetIntervalPerTick and GlobalVars.GetIntervalPerTick()) or 0.0333
 		local just_took_hit = (now - (state.last_hit_at or -99)) <= math.max(0.085, tick_dt * 2.5)
+		local obs_floor = ((now - (state.obs_hit_at or -99)) <= 3.5 and (state.obs_hit_b or 0) > 0)
+			and math.min(state.obs_hit_a or 0, state.obs_hit_b or 0) or 0
 		for idx, sw in pairs(state.enemy_swings) do
 			if sw.unit and Entity.IsAlive(sw.unit) then
 				local eta = sw.hit_at - now
 				local stale_anim = just_took_hit and ((sw.start_at or 0) < ((state.last_hit_at or 0) - 0.05))
 				local still_atk = (not stale_anim) and NPC.IsAttacking and NPC.IsAttacking(sw.unit)
+				local sw_dmg_eff = math.max(sw.dmg or state.max_close_hit, obs_floor)
 				if eta >= -0.025 and eta <= 0.65 then
 					seen_sw[idx] = true
-					hits[#hits + 1] = { eta = math.max(0.01, eta), dmg = sw.dmg or state.max_close_hit, src = "swing" }
+					hits[#hits + 1] = { eta = math.max(0.01, eta), dmg = sw_dmg_eff, src = "swing" }
 				elseif still_atk and eta < -0.025 and eta >= -0.18 then
 					-- Windup underestimated turn/backswing: keep swing guarded until impact or animation end!
 					seen_sw[idx] = true
-					hits[#hits + 1] = { eta = 0.055, dmg = sw.dmg or state.max_close_hit, src = "swing" }
+					hits[#hits + 1] = { eta = 0.055, dmg = sw_dmg_eff, src = "swing" }
 				end
 			end
 		end
@@ -3384,7 +3424,7 @@ function H.collect_imminent_hits(me, now)
 						end
 					end
 					if est_pt then
-						hits[#hits + 1] = { eta = est_pt, dmg = ce.dmg, src = "atk", speculative = true }
+						hits[#hits + 1] = { eta = est_pt, dmg = math.max(ce.dmg, obs_floor), src = "atk", speculative = true }
 					end
 				end
 			end
@@ -5479,6 +5519,9 @@ function H.combat_step(from_frame)
 		state.dot_dps = 0
 		state.toggle_fsm = nil
 		state.last_hp = nil
+		state.obs_hit_a = 0
+		state.obs_hit_b = 0
+		state.obs_hit_at = -99
 	end
 	state.last_game_time = now
 
